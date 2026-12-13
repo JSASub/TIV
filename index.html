@@ -37,6 +37,7 @@ header img{height:46px;background:#fff;border-radius:8px;padding:3px}
 header h1{font-size:20px;line-height:1.1;margin:0;flex:1}
 #net{font-size:12px;font-weight:bold;padding:4px 8px;border-radius:8px;background:#fde68a;color:#78350f;white-space:nowrap}
 #net.on{background:#bbf7d0;color:#14532d}
+#net.bad{background:#fecaca;color:#7f1d1d}
 header small{display:block;font-weight:normal;font-size:13px;opacity:.85}
 nav{display:flex;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 nav button{flex:1;border:0;background:none;padding:13px 6px;font-weight:bold;color:var(--mut);border-bottom:3px solid transparent;min-height:48px}
@@ -66,6 +67,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
 <nav role="tablist"><button id="tFiche" aria-selected="true">Fiche</button><button id="tList" aria-selected="false">Fiches <span id="nb"></span></button><button id="tBil" aria-selected="false">Bilan</button></nav>
 <main>
 <div id="vFiche">
+<div id="fbMsg" class="alert bad" hidden style="margin:0 0 12px"></div>
 <section class="card" id="login" hidden style="border:2px solid var(--blue2)">
   <h2>Connexion à la base JSAS</h2>
   <p style="margin:0 0 8px;color:var(--mut);font-size:15px">Mêmes identifiants que l’application palanquées. Sans connexion, les fiches restent sur ce téléphone.</p>
@@ -256,9 +258,9 @@ const clean = f => JSON.parse(JSON.stringify(f));
 let L = local.get(); L.fiches = (L.fiches||[]).map(norm); FICHES = L.fiches;
 function storeInfo(){
   const n=$('#net'); let t, on;
-  if(FB){ t = fbState==='on' ? 'En ligne' : fbState==='offline' ? 'Hors réseau' : 'Non connecté'; on = fbState==='on'; }
+  if(FB){ t = fbState==='on' ? 'En ligne' : fbState==='offline' ? 'Hors réseau' : fbState==='denied' ? 'Accès refusé' : 'Non connecté'; on = fbState==='on'; }
   else { t = BE ? 'En ligne' : 'Sur ce téléphone'; on = !!BE; }
-  n.textContent=t; n.classList.toggle('on', on);
+  n.textContent=t; n.classList.toggle('on', on); n.classList.toggle('bad', fbState==='denied');
   $('#store').textContent = BE ? (FB && fbState==='offline' ? 'Pas de réseau : les fiches seront envoyées à la base JSAS dès le retour du réseau.' : 'Fiches enregistrées en ligne : visibles depuis le téléphone et l’ordinateur.')
     : FB ? 'Connectez-vous pour enregistrer les fiches dans la base JSAS. En attendant, elles restent sur cet appareil.' : 'Fiches enregistrées sur cet appareil uniquement.';
 }
@@ -293,12 +295,15 @@ if(FB){
     if(u){
       BE = { save: f => ref.child(f.id).set(f), del: id => ref.child(id).remove() };
       fbState = 'on'; firstRemote = true;
-      ref.on('value', snap => onRemote(Object.values(snap.val()||{}).map(norm)),
-        err => { BE=null; fbState='out'; storeInfo(); toast('Accès à la base refusé : la règle « tiv_fiches » doit être ajoutée dans Firebase'); });
-    } else { ref.off(); BE=null; fbState='out'; }
+      $('#fbMsg').hidden = true;
+      ref.on('value', snap => { $('#fbMsg').hidden = true; if(fbState==='denied') fbState='on'; storeInfo(); onRemote(Object.values(snap.val()||{}).map(norm)); },
+        err => { BE=null; fbState='denied'; storeInfo();
+          const m=$('#fbMsg'); m.hidden=false;
+          m.textContent = `Connecté (${u.email}), mais la base Firebase refuse l’accès aux fiches TIV (${err && err.code ? err.code : 'permission refusée'}). Ajoutez la règle « tiv_fiches » (lecture et écriture si auth != null) dans Realtime Database > Règles, publiez-la puis rechargez cette page. En attendant, les fiches restent sur ce téléphone.`; });
+    } else { ref.off(); BE=null; fbState='out'; $('#fbMsg').hidden = true; }
     storeInfo();
   });
-  const msg = c => ({'auth/wrong-password':'Mot de passe incorrect','auth/invalid-credential':'E-mail ou mot de passe incorrect','auth/user-not-found':'Compte inconnu','auth/invalid-email':'Adresse e-mail invalide','auth/too-many-requests':'Trop d’essais : réessayez dans quelques minutes','auth/network-request-failed':'Pas de réseau'})[c] || 'Connexion impossible';
+  const msg = c => ({'auth/wrong-password':'Mot de passe incorrect','auth/invalid-credential':'E-mail ou mot de passe incorrect','auth/invalid-login-credentials':'E-mail ou mot de passe incorrect','auth/user-not-found':'Compte inconnu','auth/invalid-email':'Adresse e-mail invalide','auth/too-many-requests':'Trop d’essais : réessayez dans quelques minutes','auth/network-request-failed':'Pas de réseau','auth/unauthorized-domain':'Ce site n’est pas autorisé dans Firebase : ajoutez jsasub.github.io dans Authentication > Settings > Authorized domains'})[c] || `Connexion impossible (${c||'erreur inconnue'})`;
   $('#lgForm').addEventListener('submit', async e => { e.preventDefault(); $('#lgErr').textContent='';
     try{ await auth.signInWithEmailAndPassword($('#lgMail').value.trim(), $('#lgPass').value); $('#lgPass').value=''; toast('Connecté à la base JSAS'); }
     catch(err){ $('#lgErr').textContent = msg(err.code); } });
