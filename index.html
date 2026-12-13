@@ -96,7 +96,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
   <label class="t" for="prop">Propriétaire</label><input type="text" id="prop" list="props" autocomplete="off" placeholder="Club"><datalist id="props"></datalist>
   <label class="t" for="serie">N° de série</label><input type="text" id="serie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="mat" data-f="mat"><button data-v="Acier">Acier</button><button data-v="Aluminium">Aluminium</button></div>
-  <label class="t" for="req">Dernière requalification</label><input type="month" id="req">
+  <label class="t" for="req">Dernière requalification</label><input type="text" inputmode="numeric" placeholder="JJ/MM/AAAA" maxlength="10" autocomplete="off" id="req">
   <div class="ech" id="ech"></div>
 </section>
 
@@ -261,7 +261,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
   <label class="t" for="pdFab">Fabricant</label><input type="text" id="pdFab" autocomplete="off">
   <label class="t" for="pdSerie">N° de série</label><input type="text" id="pdSerie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="pdMat"><button type="button" data-v="Acier">Acier</button><button type="button" data-v="Aluminium">Aluminium</button></div>
-  <label class="t" for="pdReq">Dernière requalification</label><input type="month" id="pdReq">
+  <label class="t" for="pdReq">Dernière requalification</label><input type="text" inputmode="numeric" placeholder="JJ/MM/AAAA" maxlength="10" autocomplete="off" id="pdReq">
   <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="pdRef" style="width:24px;height:24px">Bloc réformé (n’apparaît plus dans la liste de choix)</label>
   <div id="pdErr" style="color:var(--bad);font-weight:bold;margin-top:8px"></div>
   <div class="seg" style="margin-top:14px"><button type="button" id="pdCancel">Annuler</button><button type="submit" style="background:var(--blue);border-color:var(--blue);color:#fff">Enregistrer</button></div>
@@ -302,17 +302,39 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2,'0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
-const fmtM = ym => { if(!ym) return ''; const [y,m] = ym.split('-'); return `${m}/${y}`; };
+const fmtM = v => showMY(v);
 const fmtD = d => { if(!d) return ''; const [y,m,j] = d.split('-'); return `${j}/${m}/${y}`; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2600); }
 function ask(msg, yes='Supprimer', danger=true){ return new Promise(res => { const d=$('#dlg'); $('#dlgMsg').textContent=msg; const y=$('#dlgYes'); y.textContent=yes; y.style.cssText = danger ? 'background:var(--bad);border-color:var(--bad);color:#fff' : 'background:var(--blue);border-color:var(--blue);color:#fff'; d.showModal(); $('#dlgYes').onclick=()=>{d.close();res(true)}; $('#dlgNo').onclick=()=>{d.close();res(false)}; }); }
 
+/* ── dates de requalification au format JJ/MM/AAAA (stockées AAAA-MM-JJ ; les anciennes valeurs AAAA-MM restent lues) ── */
+function toYM(v){ v=String(v||'').trim(); let m;
+  if(m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)) return okYMD(+m[1],+m[2],+m[3]);
+  if(m=v.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})$/)) return okYMD(+m[3],+m[2],+m[1]);
+  if(m=v.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2})$/)) return okYMD(2000+(+m[3]),+m[2],+m[1]);
+  if(m=v.match(/^(\d{2})(\d{2})(\d{4})$/)) return okYMD(+m[3],+m[2],+m[1]);
+  if(m=v.match(/^(\d{4})-(\d{1,2})$/)) return okYM(+m[1],+m[2]);
+  if(m=v.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{4})$/)) return okYM(+m[2],+m[1]);
+  return ''; }
+function okYM(y,mo){ return mo>=1 && mo<=12 && y>=1950 && y<=2100 ? `${y}-${String(mo).padStart(2,'0')}` : ''; }
+function okYMD(y,mo,d){ if(!okYM(y,mo)) return ''; const last=new Date(y,mo,0).getDate(); return d>=1 && d<=last ? `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}` : ''; }
+const showMY = v => { if(!v) return ''; const p=v.split('-'); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : `${p[1]}/${p[0]}`; };
+function addYears(v, n){ if(!v) return ''; const p=v.split('-').map(Number);
+  if(p.length===2) return `${p[0]+n}-${String(p[1]).padStart(2,'0')}`;
+  const last=new Date(p[0]+n,p[1],0).getDate(); return `${p[0]+n}-${String(p[1]).padStart(2,'0')}-${String(Math.min(p[2],last)).padStart(2,'0')}`; }
+function endOf(v){ if(!v) return null; const p=v.split('-').map(Number); return p.length===2 ? new Date(p[0],p[1],0,23,59) : new Date(p[0],p[1]-1,p[2],23,59); }
+function myInput(el){ el.addEventListener('input', () => { const v=el.value; if(/^\d{4}-/.test(v)) return;
+  let out='', seg=0, cnt=0;
+  for(const ch of v.replace(/[^\d\/]/g,'')){ if(ch==='/'){ if(seg<2 && cnt>0){ out+='/'; seg++; cnt=0; } continue; }
+    if(seg<2 && cnt===2){ out+='/'; seg++; cnt=0; } out+=ch; cnt++; }
+  el.value=out.slice(0,10); }); }
+
 /* ── échéance de requalification ── */
-function echeance(req){ if(!req) return ''; const [y,m] = req.split('-').map(Number); return `${y+6}-${pad(m)}`; }
+function echeance(req){ return addYears(req, 6); }
 function reqState(req, date){
   if(!req) return null;
-  const [y,m] = req.split('-').map(Number); const end = new Date(y+6, m, 0, 23, 59);
+  const end = endOf(echeance(req)); if(!end) return null;
   const ref = date ? new Date(date+'T12:00') : new Date();
   const months = (end - ref) / (1000*3600*24*30.44);
   if(months < 0) return {c:'b-bad', t:'Dépassée', code:'bad'};
@@ -441,7 +463,7 @@ function blank(){ return {id:uid(), num:'', ps:'', vol:'', serie:'', prop:'', ma
 function setSeg(id, v){ document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===String(v)))); }
 function load(f){
   F = JSON.parse(JSON.stringify(f));
-  $('#num').value=F.num; $('#serie').value=F.serie; $('#prop').value=F.prop||''; $('#req').value=F.req; $('#tiv').value=F.tiv; $('#date').value=F.date; $('#obs').value=F.obs;
+  $('#num').value=F.num; $('#serie').value=F.serie; $('#prop').value=F.prop||''; $('#req').value=showMY(F.req); $('#tiv').value=F.tiv; $('#date').value=F.date; $('#obs').value=F.obs;
   ['ps','vol','mat','res'].forEach(k=>setSeg(k, F[k]));
   document.querySelectorAll('#dem button').forEach(b=>b.setAttribute('aria-pressed', String(!!F[b.dataset.d])));
   CTL.forEach(c=>{ const s=F.checks[c.k]||{}; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===s.s))); document.querySelector(`[data-o=${c.k}]`).value=s.o||''; });
@@ -461,7 +483,9 @@ $('#ctls').addEventListener('click', e => {
 $('#ctls').addEventListener('input', e => { const k=e.target.dataset.o; if(!k) return; (F.checks[k]||(F.checks[k]={s:'',o:''})).o=e.target.value; });
 $('#allok').onclick = () => { CTL.forEach(c=>{ const x=F.checks[c.k]||(F.checks[c.k]={s:'',o:''}); if(!x.s) x.s='ok'; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===x.s))); }); update(); };
 ['serie','prop','tiv','obs'].forEach(k => $('#'+k).addEventListener('input', e => { F[k]=e.target.value; }));
-$('#req').addEventListener('change', e => { F.req=e.target.value; autoR(); update(); });
+myInput($('#req'));
+$('#req').addEventListener('input', e => { const v=toYM(e.target.value); if(v || !e.target.value){ F.req=v; autoR(); update(); } });
+$('#req').addEventListener('change', e => { F.req=toYM(e.target.value); if(e.target.value && !F.req) $('#ech').innerHTML='<span class="badge b-bad">Date non reconnue : tapez la date complète, par exemple 20/01/2021</span>'; else { autoR(); update(); } });
 $('#date').addEventListener('change', e => { F.date=e.target.value; autoR(); update(); });
 $('#num').addEventListener('input', e => { F.num=e.target.value.trim(); });
 const season = f => (f.date||'').slice(0,4);
@@ -478,7 +502,7 @@ $('#num').addEventListener('change', async () => {
   const prev = FICHES.filter(x=>x.num===F.num && x.id!==F.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
   if(!prev) { $('#known').textContent=''; return; }
   ['ps','vol','serie','mat','req'].forEach(k=>{ if(!F[k] && prev[k]) F[k]=prev[k]; });
-  $('#serie').value=F.serie; $('#req').value=F.req; ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
+  $('#serie').value=F.serie; $('#req').value=showMY(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = `Caractéristiques reprises de la fiche du ${fmtD(prev.date)} : vérifiez-les.`; autoR(); update();
 });
 function autoR(){ const s=reqState(F.req, F.date); if(s && s.code!=='ok' && !F.dR){ F.dR=true; document.querySelector('#dem [data-d=dR]').setAttribute('aria-pressed','true'); } }
@@ -584,7 +608,7 @@ $('#bPdf').onclick = () => {
   const y=$('#bSeason').value, d=new window.jspdf.jsPDF({unit:'mm', format:'a4', orientation:'landscape'});
   const BL=[11,69,168], GR=[110,110,110], MD=[201,217,242], BD=[127,143,166];
   const T=(t,x,yy,o={})=>{ d.setFont('helvetica',o.b?'bold':'normal'); d.setFontSize(o.s||8); d.setTextColor(...(o.c||[0,0,0])); d.text(String(t??''),x,yy,{baseline:'middle',align:o.a||'left'}); };
-  const cols=[['N°',15],['Pression',15],['Vol.',11],['Mat.',10],['N° série',22],['Propriétaire',22],['Dern. req.',15],['Échéance',15],['Date IV',17],['Ext.',11],['Int.',11],['Filetage',14],['Rob.',11],['Résultat',17],['Demandes',17],['TIV',20]];
+  const cols=[['N°',15],['Pression',15],['Vol.',11],['Mat.',10],['N° série',22],['Propriétaire',22],['Dern. req.',17],['Échéance',17],['Date IV',17],['Ext.',11],['Int.',11],['Filetage',14],['Rob.',11],['Résultat',17],['Demandes',15],['TIV',18]];
   cols.push(['Observations', 277-cols.reduce((a,c)=>a+c[1],0)]);
   const head=()=>{ d.addImage(LOGO,'PNG',10,8,12,12); T('Bilan annuel d’inspection visuelle des blocs',287,12,{b:1,s:15,c:BL,a:'right'});
     T(`JSA Subaquatique St-Astier — Saison ${y} — édité le ${fmtD(today())}`,287,18,{s:9,c:GR,a:'right'}); d.setDrawColor(...BL); d.setLineWidth(.7); d.line(10,22,287,22); };
@@ -678,7 +702,7 @@ function numUI(){
 }
 function refreshParcViews(){ $('#props').innerHTML=[...new Set(['Club',...PARC.map(b=>b.prop).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join(''); numUI(); if(!$('#vParc').hidden) renderParc(); if(!$('#vBil').hidden) renderBilan(); if($('#pick').open) renderPick(); }
 function fromParc(b){ F.num=b.num; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ if(b[k]) F[k]=b[k]; }); $('#prop').value=F.prop||'';
-  $('#num').value=F.num; $('#serie').value=F.serie||''; $('#req').value=F.req||''; ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
+  $('#num').value=F.num; $('#serie').value=F.serie||''; $('#req').value=showMY(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = 'Caractéristiques reprises de la liste du parc : vérifiez-les.'; autoR(); numUI(); update(); }
 let pf='';
 function renderPick(){
@@ -720,22 +744,24 @@ const segVal = id => $('#'+id).querySelector('[aria-pressed=true]')?.dataset.v |
 let pEdit=null;
 function openParc(b){
   pEdit = b ? b.id : null; $('#pdTitle').textContent = b ? `Bloc n° ${b.num}` : 'Nouveau bloc'; $('#pdErr').textContent='';
-  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdFab').value=b?.fab||''; $('#pdReq').value=b?.req||''; $('#pdRef').checked=!!b?.ref;
+  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdFab').value=b?.fab||''; $('#pdReq').value=showMY(b?.req); $('#pdRef').checked=!!b?.ref;
   setSeg('pdPs', b?.ps||''); setSeg('pdVol', b?.vol||''); setSeg('pdMat', b?.mat||''); $('#pdlg').showModal();
 }
+myInput($('#pdReq'));
 $('#pAdd').onclick = () => openParc(null);
 $('#pdCancel').onclick = () => $('#pdlg').close();
 $('#pForm').addEventListener('submit', async e => { e.preventDefault();
   const num=$('#pdNum').value.trim(); if(!num){ $('#pdErr').textContent='N° du bloc obligatoire'; return; }
+  if($('#pdReq').value.trim() && !toYM($('#pdReq').value)){ $('#pdErr').textContent='Dernière requalification : tapez la date complète, par exemple 20/01/2021'; return; }
   if(PARC.some(b=>same(b.num,num) && b.id!==pEdit)){ $('#pdErr').textContent=`Le n° ${num} existe déjà dans le parc : un n° ne peut servir qu’une fois.`; return; }
   const old = PARC.find(b=>b.id===pEdit) || {id:uid()};
-  await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), prop:$('#pdProp').value.trim()||'Club', fab:$('#pdFab').value.trim(), mat:segVal('pdMat'), req:$('#pdReq').value, ref:$('#pdRef').checked});
+  await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), prop:$('#pdProp').value.trim()||'Club', fab:$('#pdFab').value.trim(), mat:segVal('pdMat'), req:toYM($('#pdReq').value), ref:$('#pdRef').checked});
   $('#pdlg').close(); toast(`Bloc n° ${num} enregistré`); });
 $('#pList').addEventListener('click', async e => {
   const ed=e.target.closest('[data-pe]'); if(ed){ openParc(PARC.find(b=>b.id===ed.dataset.pe)); return; }
   const dl=e.target.closest('[data-pd]'); if(dl){ const b=PARC.find(x=>x.id===dl.dataset.pd); if(b && await ask(`Retirer définitivement le bloc n° ${b.num} de la liste du parc ? Ses fiches d’inspection sont conservées.`)){ await removeParc(b.id); toast('Bloc retiré du parc'); } } });
 const CSVH='numero;pression;volume;numero_serie;proprietaire;materiau;derniere_requalif';
-$('#pModel').onclick = () => saveFile('Modele_parc_blocs_JSAS.csv', '﻿'+CSVH+'\r\n12;230;12;RT45871;Club;Acier;03/2022\r\n13;200;15;FB10233;Dupont Jean;Acier;11/2021\r\n');
+$('#pModel').onclick = () => saveFile('Modele_parc_blocs_JSAS.csv', '﻿'+CSVH+'\r\n12;230;12;RT45871;Club;Acier;15/03/2022\r\n13;200;15;FB10233;Dupont Jean;Acier;20/11/2021\r\n');
 function pMonth(v){ v=(v||'').trim(); let m; if(m=v.match(/^(\d{4})-(\d{1,2})/)) return `${m[1]}-${m[2].padStart(2,'0')}`; if(m=v.match(/^(?:\d{1,2}\/)?(\d{1,2})\/(\d{4})$/)) return `${m[2]}-${m[1].padStart(2,'0')}`; return ''; }
 $('#pCsv').onchange = async e => {
   const file=e.target.files[0]; if(!file) return; const txt=(await file.text()).replace(/^﻿/,''); e.target.value='';
@@ -748,7 +774,7 @@ $('#pCsv').onchange = async e => {
     const b=parcByNum(num), n=b?{...b}:{id:uid(), num, ref:false};
     if(iP>=0 && c[iP]) n.ps=c[iP].replace(/\D/g,''); if(iV>=0 && c[iV]) n.vol=c[iV].replace('.',','); if(iS>=0 && c[iS]) n.serie=c[iS]; if(iO>=0) n.prop=c[iO]||'Club'; else if(!n.prop) n.prop='Club'; if(iF>=0 && c[iF]) n.fab=c[iF]; if(iNF>=0 && c[iNF]) n.nomf=c[iNF]; if(iX>=0) n.ref=/^(oui|x|1|true)/i.test(c[iX]||'');
     if(iI>=0 && c[iI]){ const m=c[iI].match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); n.iv = m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : (/^\d{4}-\d{2}-\d{2}/.test(c[iI]) ? c[iI].slice(0,10) : n.iv||''); }
-    if(iM>=0 && c[iM]) n.mat=/^al/i.test(c[iM])?'Aluminium':'Acier'; if(iR>=0 && c[iR]) n.req=pMonth(c[iR]);
+    if(iM>=0 && c[iM]) n.mat=/^al/i.test(c[iM])?'Aluminium':'Acier'; if(iR>=0 && c[iR]) n.req=toYM(c[iR]);
     await persistParc(n); b?upd++:add++; }
   toast(`${add} bloc(s) ajouté(s), ${upd} mis à jour`); };
 $('#pFromF').onclick = async () => { let add=0;
