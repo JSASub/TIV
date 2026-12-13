@@ -229,6 +229,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
     <button class="btn sec" id="pModel">Modèle CSV</button>
     <button class="btn sec" id="pFromF">Créer depuis les fiches</button>
     <button class="btn" id="pLab" style="flex-basis:100%">Étiquettes QR à imprimer (PDF)</button>
+    <p style="flex-basis:100%;margin:0;font-size:14px;color:var(--mut)">Ces QR codes sont propres à la JSAS : ils ouvrent la fiche TIV du club. Ils ne sont pas liés à la FFESSM et ne remplacent ni l’identification fédérale du bloc ni la saisie sur tiv.ffessm.fr.</p>
   </div>
   <p id="pCount" style="color:var(--mut);font-size:14px"></p>
   <div id="pList"></div>
@@ -757,11 +758,12 @@ $('#pLab').onclick = () => {
     const x=X0+(k%3)*PX, y=Y0+Math.floor(k/3)*H;
     d.setDrawColor(200,205,215); d.setLineWidth(.15); d.roundedRect(x+.5,y+.5,W-1,H-1,2,2);
     const qr=qrcode(0,'M'); qr.addData(TIV_URL+'?bloc='+encodeURIComponent(b.num)); qr.make();
-    const n=qr.getModuleCount(), S=29, c=S/(n+2), qx=x+3, qy=y+(H-S)/2;
+    const n=qr.getModuleCount(), S=27.5, c=S/(n+2), qx=x+3, qy=y+2.2;
     d.setFillColor(0,0,0);
     for(let rr=0; rr<n; rr++) for(let cc=0; cc<n; cc++) if(qr.isDark(rr,cc)) d.rect(qx+(cc+1)*c, qy+(rr+1)*c, c+.02, c+.02, 'F');
     const tx=x+34, tw=W-36.5, mid=tx+tw/2;
     d.setTextColor(110,110,110); d.setFont('helvetica','bold'); d.setFontSize(7); d.text('JSA Subaquatique', mid, y+5, {align:'center', baseline:'middle'});
+    d.setFont('helvetica','normal'); d.setFontSize(5.8); d.setTextColor(90,90,90); d.text('QR club JSAS - non FFESSM', qx+S/2, y+H-3.3, {align:'center', baseline:'middle'});
     let fs=34; d.setFont('helvetica','bold'); do{ d.setFontSize(fs); fs-=1; } while(d.getTextWidth(String(b.num))>tw && fs>10);
     d.setTextColor(11,69,168); d.text(String(b.num), mid, y+15, {align:'center', baseline:'middle'});
     const col = b.ps==='230' ? [234,88,12] : b.ps==='200' ? [37,99,235] : [120,120,120];
