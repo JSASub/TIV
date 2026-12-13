@@ -92,6 +92,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
   <div id="known" class="ech" style="color:var(--mut);font-size:14px"></div>
   <div class="press" style="margin-top:12px"><label class="t">Pression de gonflage</label><div class="seg" id="ps" data-f="ps"><button data-v="200">200 bar</button><button data-v="230">230 bar</button></div></div>
   <label class="t">Volume (L)</label><div class="seg vol" id="vol" data-f="vol"></div>
+  <label class="t" for="prop">Propriétaire</label><input type="text" id="prop" list="props" autocomplete="off" placeholder="Club"><datalist id="props"></datalist>
   <label class="t" for="serie">N° de série</label><input type="text" id="serie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="mat" data-f="mat"><button data-v="Acier">Acier</button><button data-v="Aluminium">Aluminium</button></div>
   <label class="t" for="req">Dernière requalification</label><input type="month" id="req">
@@ -227,6 +228,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
     <label class="btn sec" style="display:flex;align-items:center;justify-content:center">Importer un CSV<input type="file" id="pCsv" accept=".csv,.txt" hidden></label>
     <button class="btn sec" id="pModel">Modèle CSV</button>
     <button class="btn sec" id="pFromF">Créer depuis les fiches</button>
+    <button class="btn" id="pLab" style="flex-basis:100%">Étiquettes QR à imprimer (PDF)</button>
   </div>
   <p id="pCount" style="color:var(--mut);font-size:14px"></p>
   <div id="pList"></div>
@@ -245,6 +247,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
   <label class="t" for="pdNum">N° du bloc (club)</label><input type="text" id="pdNum" autocomplete="off" required style="font-size:26px;font-weight:bold;text-align:center">
   <label class="t">Pression de gonflage</label><div class="seg" id="pdPs"><button type="button" data-v="200">200 bar</button><button type="button" data-v="230">230 bar</button></div>
   <label class="t">Volume (L)</label><div class="seg vol" id="pdVol"></div>
+  <label class="t" for="pdProp">Propriétaire</label><input type="text" id="pdProp" list="props" autocomplete="off" placeholder="Club">
   <label class="t" for="pdSerie">N° de série</label><input type="text" id="pdSerie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="pdMat"><button type="button" data-v="Acier">Acier</button><button type="button" data-v="Aluminium">Aluminium</button></div>
   <label class="t" for="pdReq">Dernière requalification</label><input type="month" id="pdReq">
@@ -269,6 +272,7 @@ dialog .seg{margin-top:14px}
 <dialog id="dlg"><div id="dlgMsg" style="font-size:17px"></div><div class="seg"><button id="dlgNo">Annuler</button><button id="dlgYes">Confirmer</button></div></dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 {
 const LOGO = document.querySelector('header img').src;
@@ -421,11 +425,11 @@ $('#ctls').innerHTML = CTL.map(c=>`<div class="ctl" data-k="${c.k}"><b>${c.t}</b
   <div class="seg"><button data-v="ok">✓ ${c.ok||'OK'}</button><button data-v="nc">✗ ${c.nc||'Défaut'}</button></div>
   <input type="text" placeholder="Observation (facultatif)" data-o="${c.k}"></div>`).join('');
 let F;
-function blank(){ return {id:uid(), num:'', ps:'', vol:'', serie:'', mat:'', req:'', date:today(), tiv:L.tiv||'', checks:{}, res:'', dG:false, dP:false, dR:false, obs:'', sig:''}; }
+function blank(){ return {id:uid(), num:'', ps:'', vol:'', serie:'', prop:'', mat:'', req:'', date:today(), tiv:L.tiv||'', checks:{}, res:'', dG:false, dP:false, dR:false, obs:'', sig:''}; }
 function setSeg(id, v){ document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===String(v)))); }
 function load(f){
   F = JSON.parse(JSON.stringify(f));
-  $('#num').value=F.num; $('#serie').value=F.serie; $('#req').value=F.req; $('#tiv').value=F.tiv; $('#date').value=F.date; $('#obs').value=F.obs;
+  $('#num').value=F.num; $('#serie').value=F.serie; $('#prop').value=F.prop||''; $('#req').value=F.req; $('#tiv').value=F.tiv; $('#date').value=F.date; $('#obs').value=F.obs;
   ['ps','vol','mat','res'].forEach(k=>setSeg(k, F[k]));
   document.querySelectorAll('#dem button').forEach(b=>b.setAttribute('aria-pressed', String(!!F[b.dataset.d])));
   CTL.forEach(c=>{ const s=F.checks[c.k]||{}; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===s.s))); document.querySelector(`[data-o=${c.k}]`).value=s.o||''; });
@@ -444,7 +448,7 @@ $('#ctls').addEventListener('click', e => {
 });
 $('#ctls').addEventListener('input', e => { const k=e.target.dataset.o; if(!k) return; (F.checks[k]||(F.checks[k]={s:'',o:''})).o=e.target.value; });
 $('#allok').onclick = () => { CTL.forEach(c=>{ const x=F.checks[c.k]||(F.checks[c.k]={s:'',o:''}); if(!x.s) x.s='ok'; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===x.s))); }); update(); };
-['serie','tiv','obs'].forEach(k => $('#'+k).addEventListener('input', e => { F[k]=e.target.value; }));
+['serie','prop','tiv','obs'].forEach(k => $('#'+k).addEventListener('input', e => { F[k]=e.target.value; }));
 $('#req').addEventListener('change', e => { F.req=e.target.value; autoR(); update(); });
 $('#date').addEventListener('change', e => { F.date=e.target.value; autoR(); update(); });
 $('#num').addEventListener('input', e => { F.num=e.target.value.trim(); });
@@ -519,9 +523,9 @@ $('#selAll').onclick = () => { const cbs=[...document.querySelectorAll('[data-se
 $('#pdfSel').onclick = () => { const ids=[...document.querySelectorAll('[data-sel]:checked')].map(c=>c.dataset.sel); const l=FICHES.filter(f=>ids.includes(f.id)).sort((a,b)=>String(a.num).localeCompare(String(b.num),'fr',{numeric:true}));
   if(!l.length){ toast('Cochez au moins une fiche'); return; } makePDF(l, `Fiches_TIV_JSAS_${today()}.pdf`); };
 function exportCSV(list, name){
-  const H=['N° bloc','Pression de gonflage (bar)','Volume (L)','N° série','Matériau','Dernière requalif.','Échéance','Date inspection','Extérieur','Intérieur','Tampon 1 (doit passer)','Tampon 2 (ne doit pas passer)','Robinet','Résultat','Grenaillage','Peinture','Requalification','TIV','Observations'];
+  const H=['N° bloc','Pression de gonflage (bar)','Volume (L)','N° série','Propriétaire','Matériau','Dernière requalif.','Échéance','Date inspection','Extérieur','Intérieur','Tampon 1 (doit passer)','Tampon 2 (ne doit pas passer)','Robinet','Résultat','Grenaillage','Peinture','Requalification','TIV','Observations'];
   const q=v=>`"${String(v??'').replace(/"/g,'""')}"`; const st=(f,k)=>{ const c=CTL.find(x=>x.k===k); return ({ok:c.ok||'OK',nc:c.nc||'Défaut'})[f.checks?.[k]?.s]||''; };
-  const rows=list.map(f=>[f.num,f.ps,f.vol,f.serie,f.mat,fmtM(f.req),fmtM(echeance(f.req)),fmtD(f.date),st(f,'ext'),st(f,'int'),st(f,'tamp1'),st(f,'tamp2'),st(f,'rob'),RES[f.res]||'',f.dG?'oui':'',f.dP?'oui':'',f.dR?'oui':'',f.tiv,[f.obs,...CTL.filter(c=>f.checks?.[c.k]?.o).map(c=>c.t+' : '+f.checks[c.k].o)].filter(Boolean).join(' — ')].map(q).join(';'));
+  const rows=list.map(f=>[f.num,f.ps,f.vol,f.serie,f.prop||'',f.mat,fmtM(f.req),fmtM(echeance(f.req)),fmtD(f.date),st(f,'ext'),st(f,'int'),st(f,'tamp1'),st(f,'tamp2'),st(f,'rob'),RES[f.res]||'',f.dG?'oui':'',f.dP?'oui':'',f.dR?'oui':'',f.tiv,[f.obs,...CTL.filter(c=>f.checks?.[c.k]?.o).map(c=>c.t+' : '+f.checks[c.k].o)].filter(Boolean).join(' — ')].map(q).join(';'));
   saveFile(name, '﻿'+[H.map(q).join(';'),...rows].join('\r\n'));
 }
 $('#csv').onclick = () => exportCSV(FICHES, `Fiches_TIV_JSAS_${today()}.csv`);
@@ -568,7 +572,7 @@ $('#bPdf').onclick = () => {
   const y=$('#bSeason').value, d=new window.jspdf.jsPDF({unit:'mm', format:'a4', orientation:'landscape'});
   const BL=[11,69,168], GR=[110,110,110], MD=[201,217,242], BD=[127,143,166];
   const T=(t,x,yy,o={})=>{ d.setFont('helvetica',o.b?'bold':'normal'); d.setFontSize(o.s||8); d.setTextColor(...(o.c||[0,0,0])); d.text(String(t??''),x,yy,{baseline:'middle',align:o.a||'left'}); };
-  const cols=[['N°',15],['Pression',15],['Vol.',11],['Mat.',10],['N° série',26],['Dern. req.',17],['Échéance',17],['Date IV',19],['Ext.',11],['Int.',11],['Filetage',14],['Rob.',11],['Résultat',17],['Demandes',19],['TIV',24]];
+  const cols=[['N°',15],['Pression',15],['Vol.',11],['Mat.',10],['N° série',22],['Propriétaire',22],['Dern. req.',15],['Échéance',15],['Date IV',17],['Ext.',11],['Int.',11],['Filetage',14],['Rob.',11],['Résultat',17],['Demandes',17],['TIV',20]];
   cols.push(['Observations', 277-cols.reduce((a,c)=>a+c[1],0)]);
   const head=()=>{ d.addImage(LOGO,'PNG',10,8,12,12); T('Bilan annuel d’inspection visuelle des blocs',287,12,{b:1,s:15,c:BL,a:'right'});
     T(`JSA Subaquatique St-Astier — Saison ${y} — édité le ${fmtD(today())}`,287,18,{s:9,c:GR,a:'right'}); d.setDrawColor(...BL); d.setLineWidth(.7); d.line(10,22,287,22); };
@@ -580,13 +584,13 @@ $('#bPdf').onclick = () => {
     const st=reqState(f.req,f.date); const h=6.2; let x=10;
     if(i%2){ d.setFillColor(245,248,253); d.rect(10,yy,277,h,'F'); }
     const obs=[f.obs,...CTL.filter(c=>f.checks?.[c.k]?.o).map(c=>c.t.split('. ')[1]+' : '+f.checks[c.k].o)].filter(Boolean).join(' — ');
-    const vals=[[f.num,{b:1,s:10}],[f.ps?f.ps+' bar':'',{b:1,c:f.ps==='230'?[194,65,12]:[30,64,175]}],[f.vol],[f.mat==='Aluminium'?'Alu':f.mat?'Acier':''],[f.serie],[fmtM(f.req)],
+    const vals=[[f.num,{b:1,s:10}],[f.ps?f.ps+' bar':'',{b:1,c:f.ps==='230'?[194,65,12]:[30,64,175]}],[f.vol],[f.mat==='Aluminium'?'Alu':f.mat?'Acier':''],[f.serie],[f.prop||''],[fmtM(f.req)],
       [fmtM(echeance(f.req)),{b:st&&st.code!=='ok',c:st?.code==='bad'?[198,40,40]:st?.code==='warn'?[180,83,9]:[0,0,0]}],[fmtD(f.date)],
       mark(zone(f,['ext'])),mark(zone(f,['int'])),mark(zone(f,['tamp1','tamp2']),'Validé','NON'),mark(zone(f,['rob'])),
       [RES[f.res]||'',{b:1,c:f.res==='A'?[21,128,61]:f.res==='NA'?[180,83,9]:[198,40,40]}],[[f.dG&&'G',f.dP&&'P',f.dR&&'R'].filter(Boolean).join(' · ')],[f.tiv],[obs]];
     vals.forEach((v,j)=>{ const w=cols[j][1]; let t=v[0]??''; let o=Array.isArray(v[1])?{c:v[1],b:1}:(v[1]||{});
       d.setFont('helvetica',o.b?'bold':'normal'); d.setFontSize(o.s||8); if(t && d.getTextWidth(String(t))>w-2){ t=d.splitTextToSize(String(t),w-2)[0]+'…'; }
-      T(t, j===4||j>=14 ? x+1 : x+w/2, yy+h/2, {...o, a:j===4||j>=14?'left':'center'}); x+=w; });
+      T(t, j===4||j===5||j>=15 ? x+1 : x+w/2, yy+h/2, {...o, a:j===4||j===5||j>=15?'left':'center'}); x+=w; });
     d.setDrawColor(...BD); d.setLineWidth(.15); d.line(10,yy+h,287,yy+h); yy+=h; });
   if(yy>160){ d.addPage(); head(); yy=26; }
   yy+=5; T('Synthèse de la saison',10,yy,{b:1,s:10,c:BL}); yy+=3;
@@ -616,34 +620,35 @@ function drawFiche(d, f, y0){
   d.addImage(LOGO,'PNG',X,y,13,13);
   txt('Inspection visuelle annuelle d’un bloc', X+W, y+4, {b:1, s:14, c:BL, a:'right'});
   txt(`JSA Subaquatique St-Astier — Saison ${f.date?f.date.slice(0,4):'20……'}`, X+W, y+9.5, {s:8.5, c:GR, a:'right'});
-  d.setDrawColor(...BL); d.setLineWidth(.7); d.line(X,y+14.5,X+W,y+14.5); y+=17;
+  d.setDrawColor(...BL); d.setLineWidth(.7); d.line(X,y+14.5,X+W,y+14.5); y+=16;
   // identification
   const c=[36,59,36,59], cxs=[X, X+36, X+95, X+131];
   const lab=(i,yy,h,t,fill=LT)=>{ rect(cxs[i],yy,c[i],h,fill); txt(t,cxs[i]+2,yy+h/2,{b:1,s:9}); };
   let h=11; lab(0,y,h,'N° du bloc'); rect(cxs[1],y,c[1],h); txt(f.num,cxs[1]+c[1]/2,y+h/2,{b:1,s:24,a:'center'});
   lab(2,y,h,'Pression de gonflage',[246,195,68]); rect(cxs[3],y,c[3],h,[255,241,199]); opts(cxs[3]+2,y+h/2,[['200 bar',f.ps==='200'],['230 bar',f.ps==='230']],11,true); y+=h;
   h=7; lab(0,y,h,'Volume (L)'); rect(cxs[1],y,154,h); opts(cxs[1]+2,y+h/2,VOLS.map(v=>[v,f.vol===v]),9.5); y+=h;
+  lab(0,y,h,'Propriétaire'); rect(cxs[1],y,154,h); txt(f.prop||'',cxs[1]+2,y+h/2,{s:10.5,b:1}); y+=h;
   lab(0,y,h,'N° de série'); rect(cxs[1],y,c[1],h); txt(f.serie,cxs[1]+2,y+h/2,{s:10}); lab(2,y,h,'Matériau'); rect(cxs[3],y,c[3],h); opts(cxs[3]+2,y+h/2,[['Acier',f.mat==='Acier'],['Aluminium',f.mat==='Aluminium']],10); y+=h;
   lab(0,y,h,'Dern. requalif.'); rect(cxs[1],y,c[1],h); txt(f.req?fmtM(f.req):'…… / ……',cxs[1]+2,y+h/2,{b:!!f.req,s:11});
-  lab(2,y,h,'Échéance (+ 6 ans)'); rect(cxs[3],y,c[3],h); txt(f.req?fmtM(echeance(f.req)):'…… / ……',cxs[3]+2,y+h/2,{b:!!f.req,s:11}); y+=h+3;
+  lab(2,y,h,'Échéance (+ 6 ans)'); rect(cxs[3],y,c[3],h); txt(f.req?fmtM(echeance(f.req)):'…… / ……',cxs[3]+2,y+h/2,{b:!!f.req,s:11}); y+=h+2;
   // contrôles
   const k=[74,28,28,60], kx=[X,X+74,X+102,X+130];
   ['Contrôle','OK','Défaut','Observations'].forEach((t,i)=>{ rect(kx[i],y,k[i],6,MD); txt(t, i===1||i===2?kx[i]+k[i]/2:kx[i]+2, y+3, {b:1,s:9,a:i===1||i===2?'center':'left'}); }); y+=6;
-  CTL.forEach(ct=>{ h=8.2; const s=f.checks?.[ct.k]||{};
-    rect(kx[0],y,k[0],h); txt(ct.t,kx[0]+2,y+3,{b:1,s:10}); txt(ct.h,kx[0]+2,y+6.4,{s:7.5,c:GR});
+  CTL.forEach(ct=>{ h=7.2; const s=f.checks?.[ct.k]||{};
+    rect(kx[0],y,k[0],h); txt(ct.t,kx[0]+2,y+2.6,{b:1,s:10}); txt(ct.h,kx[0]+2,y+5.7,{s:7.5,c:GR});
     rect(kx[1],y,k[1],h); rect(kx[2],y,k[2],h); rect(kx[3],y,k[3],h);
     if(ct.ok){ opts(kx[1]+2,y+h/2,[[ct.ok,s.s==='ok']],8.5); opts(kx[2]+2,y+h/2,[[ct.nc,s.s==='nc']],8.5); }
     else { box(kx[1]+k[1]/2-1.6,y+h/2,s.s==='ok'); box(kx[2]+k[2]/2-1.6,y+h/2,s.s==='nc'); }
     if(s.o){ d.setFont('helvetica','normal'); d.setFontSize(8.5); const ln=d.splitTextToSize(s.o,k[3]-3).slice(0,2); d.setTextColor(0); d.text(ln,kx[3]+1.5,y+(ln.length>1?3:h/2),{baseline:'middle'}); }
-    y+=h; }); y+=3;
+    y+=h; }); y+=2;
   // décision
   h=11; rect(X,y,95,h); rect(X+95,y,95,h);
   txt('Résultat',X+2,y+3.2,{b:1,s:8,c:BL}); opts(X+2,y+7.8,[['APTE',f.res==='A'],['NON APTE',f.res==='NA'],['RÉFORMÉ',f.res==='RF']],10,true);
   txt('Demande du TIV',X+97,y+3.2,{b:1,s:8,c:BL}); opts(X+97,y+7.8,[['Grenaillage',f.dG],['Peinture',f.dP],['Requalification',f.dR]],10); y+=h;
-  if(f.obs){ d.setFont('helvetica','normal'); d.setFontSize(9); const ln=d.splitTextToSize('Observations : '+f.obs, W-4).slice(0,3); h=3+ln.length*4; rect(X,y,W,h); d.setTextColor(0); d.text(ln,X+2,y+3.2,{baseline:'middle'}); y+=h; }
-  y+=3;
+  if(f.obs){ d.setFont('helvetica','normal'); d.setFontSize(9); const ln=d.splitTextToSize('Observations : '+f.obs, W-4).slice(0,2); h=3+ln.length*4; rect(X,y,W,h); d.setTextColor(0); d.text(ln,X+2,y+3.2,{baseline:'middle'}); y+=h; }
+  y+=2;
   // TIV
-  h=12; rect(X,y,76,h); rect(X+76,y,48,h); rect(X+124,y,66,h);
+  h=11; rect(X,y,76,h); rect(X+76,y,48,h); rect(X+124,y,66,h);
   txt('TIV :',X+2,y+h/2,{b:1,s:10}); txt(f.tiv||'',X+13,y+h/2,{s:10});
   txt('Date :',X+78,y+h/2,{b:1,s:10}); txt(f.date?fmtD(f.date):'…… / …… / ……',X+90,y+h/2,{s:10});
   txt('Signature :',X+126,y+h/2,{b:1,s:10});
@@ -659,8 +664,8 @@ function numUI(){
   const showInput = manual || !PARC.some(x=>!x.ref);
   $('#num').hidden = !showInput; $('#manualBtn').hidden = showInput;
 }
-function refreshParcViews(){ numUI(); if(!$('#vParc').hidden) renderParc(); if(!$('#vBil').hidden) renderBilan(); if($('#pick').open) renderPick(); }
-function fromParc(b){ F.num=b.num; ['ps','vol','serie','mat','req'].forEach(k=>{ if(b[k]) F[k]=b[k]; });
+function refreshParcViews(){ $('#props').innerHTML=[...new Set(['Club',...PARC.map(b=>b.prop).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join(''); numUI(); if(!$('#vParc').hidden) renderParc(); if(!$('#vBil').hidden) renderBilan(); if($('#pick').open) renderPick(); }
+function fromParc(b){ F.num=b.num; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ if(b[k]) F[k]=b[k]; }); $('#prop').value=F.prop||'';
   $('#num').value=F.num; $('#serie').value=F.serie||''; $('#req').value=F.req||''; ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = 'Caractéristiques reprises de la liste du parc : vérifiez-les.'; autoR(); numUI(); update(); }
 let pf='';
@@ -668,7 +673,7 @@ function renderPick(){
   const q=$('#pq').value.trim().toLowerCase(), y=season(F);
   const done = n => FICHES.some(f => same(f.num,n) && season(f)===y);
   const l = PARC.filter(b=>!b.ref && (!q || String(b.num).toLowerCase().includes(q)) && (!pf || (pf==='todo' ? !done(b.num) : b.ps===pf))).sort(numSort);
-  $('#pgrid').innerHTML = l.map(b=>`<button type="button" class="tile ${b.ps==='230'?'p230':b.ps==='200'?'p200':''} ${done(b.num)?'done':''}" data-id="${esc(b.id)}"><b>${esc(b.num)}</b>${pB(b.ps)}<span class="m">${done(b.num)?'✔ inspecté':(b.vol?esc(b.vol)+' L':'')}</span></button>`).join('');
+  $('#pgrid').innerHTML = l.map(b=>`<button type="button" class="tile ${b.ps==='230'?'p230':b.ps==='200'?'p200':''} ${done(b.num)?'done':''}" data-id="${esc(b.id)}"><b>${esc(b.num)}</b>${pB(b.ps)}<span class="m">${done(b.num)?'✔ inspecté':(b.vol?esc(b.vol)+' L':'')}</span>${b.prop && !/^club$/i.test(b.prop)?`<span class="m">${esc(b.prop)}</span>`:''}</button>`).join('');
   $('#pEmpty').hidden = PARC.some(b=>!b.ref);
 }
 $('#pickBtn').onclick = () => { if(!PARC.some(b=>!b.ref)){ manual=true; numUI(); $('#num').focus(); return; } $('#pq').value=''; renderPick(); $('#pick').showModal(); };
@@ -681,7 +686,7 @@ $('#manualBtn').onclick = () => { manual=true; numUI(); $('#num').focus(); };
 $('#num').addEventListener('change', () => { const b=parcByNum(F.num); if(b) fromParc(b); numUI(); });
 function parcFromFiche(f){ if(!f.num) return; const b=parcByNum(f.num);
   const n = b ? {...b} : {id:uid(), num:f.num, ref:false};
-  let ch = !b; ['ps','vol','serie','mat','req'].forEach(k=>{ if(f[k] && n[k]!==f[k]){ n[k]=f[k]; ch=true; } });
+  let ch = !b; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ if(f[k] && n[k]!==f[k]){ n[k]=f[k]; ch=true; } });
   if(f.res==='RF' && !n.ref){ n.ref=true; ch=true; }
   if(ch){ persistParc(n); if(!b) toast(`Bloc n° ${f.num} ajouté à la liste du parc`); } }
 
@@ -692,7 +697,7 @@ function renderParc(){
   const act=PARC.filter(b=>!b.ref);
   $('#pCount').textContent = `${act.length} bloc(s) en service (${act.filter(b=>b.ps==='200').length} à 200 bar, ${act.filter(b=>b.ps==='230').length} à 230 bar)${PARC.length-act.length?`, ${PARC.length-act.length} réformé(s)`:''}.`;
   $('#pList').innerHTML = l.map(b=>{ const st=reqState(b.req); const done=FICHES.some(f=>same(f.num,b.num)&&season(f)===y);
-    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br>${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
+    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b><br>${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
       <div style="display:grid;gap:6px"><button class="pbtn" data-pe="${esc(b.id)}">Modifier</button><button class="trash" data-pd="${esc(b.id)}">Supprimer</button></div></div>`; }).join('')
     || '<div class="empty">Liste du parc vide. Ajoutez les blocs un par un, importez un fichier CSV (Excel), ou créez la liste à partir des fiches déjà enregistrées.</div>';
 }
@@ -703,7 +708,7 @@ const segVal = id => $('#'+id).querySelector('[aria-pressed=true]')?.dataset.v |
 let pEdit=null;
 function openParc(b){
   pEdit = b ? b.id : null; $('#pdTitle').textContent = b ? `Bloc n° ${b.num}` : 'Nouveau bloc'; $('#pdErr').textContent='';
-  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdReq').value=b?.req||''; $('#pdRef').checked=!!b?.ref;
+  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdReq').value=b?.req||''; $('#pdRef').checked=!!b?.ref;
   setSeg('pdPs', b?.ps||''); setSeg('pdVol', b?.vol||''); setSeg('pdMat', b?.mat||''); $('#pdlg').showModal();
 }
 $('#pAdd').onclick = () => openParc(null);
@@ -712,31 +717,62 @@ $('#pForm').addEventListener('submit', async e => { e.preventDefault();
   const num=$('#pdNum').value.trim(); if(!num){ $('#pdErr').textContent='N° du bloc obligatoire'; return; }
   if(PARC.some(b=>same(b.num,num) && b.id!==pEdit)){ $('#pdErr').textContent=`Le n° ${num} existe déjà dans le parc : un n° ne peut servir qu’une fois.`; return; }
   const old = PARC.find(b=>b.id===pEdit) || {id:uid()};
-  await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), mat:segVal('pdMat'), req:$('#pdReq').value, ref:$('#pdRef').checked});
+  await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), prop:$('#pdProp').value.trim()||'Club', mat:segVal('pdMat'), req:$('#pdReq').value, ref:$('#pdRef').checked});
   $('#pdlg').close(); toast(`Bloc n° ${num} enregistré`); });
 $('#pList').addEventListener('click', async e => {
   const ed=e.target.closest('[data-pe]'); if(ed){ openParc(PARC.find(b=>b.id===ed.dataset.pe)); return; }
   const dl=e.target.closest('[data-pd]'); if(dl){ const b=PARC.find(x=>x.id===dl.dataset.pd); if(b && await ask(`Retirer définitivement le bloc n° ${b.num} de la liste du parc ? Ses fiches d’inspection sont conservées.`)){ await removeParc(b.id); toast('Bloc retiré du parc'); } } });
-const CSVH='numero;pression;volume;numero_serie;materiau;derniere_requalif';
-$('#pModel').onclick = () => saveFile('Modele_parc_blocs_JSAS.csv', '﻿'+CSVH+'\r\n12;230;12;RT45871;Acier;03/2022\r\n13;200;15;FB10233;Acier;11/2021\r\n');
+const CSVH='numero;pression;volume;numero_serie;proprietaire;materiau;derniere_requalif';
+$('#pModel').onclick = () => saveFile('Modele_parc_blocs_JSAS.csv', '﻿'+CSVH+'\r\n12;230;12;RT45871;Club;Acier;03/2022\r\n13;200;15;FB10233;Dupont Jean;Acier;11/2021\r\n');
 function pMonth(v){ v=(v||'').trim(); let m; if(m=v.match(/^(\d{4})-(\d{1,2})/)) return `${m[1]}-${m[2].padStart(2,'0')}`; if(m=v.match(/^(?:\d{1,2}\/)?(\d{1,2})\/(\d{4})$/)) return `${m[2]}-${m[1].padStart(2,'0')}`; return ''; }
 $('#pCsv').onchange = async e => {
   const file=e.target.files[0]; if(!file) return; const txt=(await file.text()).replace(/^﻿/,''); e.target.value='';
   const lines=txt.split(/\r?\n/).filter(x=>x.trim()); if(lines.length<2){ toast('Fichier vide'); return; }
   const sep=lines[0].includes(';')?';':','; const head=lines[0].toLowerCase().split(sep).map(h=>h.trim().replace(/^"|"$/g,''));
-  const ix=k=>head.findIndex(h=>h.startsWith(k)); const iN=ix('num'), iP=ix('pres'), iV=ix('vol'), iS=head.findIndex(h=>h.includes('serie')||h.includes('série')), iM=ix('mat'), iR=head.findIndex(h=>h.includes('requal'));
+  const ix=k=>head.findIndex(h=>h.startsWith(k)); const iN=ix('num'), iP=ix('pres'), iV=ix('vol'), iS=head.findIndex(h=>h.includes('serie')||h.includes('série')), iM=ix('mat'), iR=head.findIndex(h=>h.includes('requal')), iO=head.findIndex(h=>h.startsWith('propri'));
   if(iN<0){ toast('Colonne « numero » introuvable'); return; }
   let add=0, upd=0;
   for(const l of lines.slice(1)){ const c=l.split(sep).map(x=>x.trim().replace(/^"|"$/g,'')); const num=c[iN]; if(!num) continue;
     const b=parcByNum(num), n=b?{...b}:{id:uid(), num, ref:false};
-    if(iP>=0 && c[iP]) n.ps=c[iP].replace(/\D/g,''); if(iV>=0 && c[iV]) n.vol=c[iV].replace('.',','); if(iS>=0 && c[iS]) n.serie=c[iS];
+    if(iP>=0 && c[iP]) n.ps=c[iP].replace(/\D/g,''); if(iV>=0 && c[iV]) n.vol=c[iV].replace('.',','); if(iS>=0 && c[iS]) n.serie=c[iS]; if(iO>=0) n.prop=c[iO]||'Club'; else if(!n.prop) n.prop='Club';
     if(iM>=0 && c[iM]) n.mat=/^al/i.test(c[iM])?'Aluminium':'Acier'; if(iR>=0 && c[iR]) n.req=pMonth(c[iR]);
     await persistParc(n); b?upd++:add++; }
   toast(`${add} bloc(s) ajouté(s), ${upd} mis à jour`); };
 $('#pFromF').onclick = async () => { let add=0;
   for(const f of [...FICHES].sort((a,b)=>(a.date||'').localeCompare(b.date||''))){ if(!f.num) continue; const b=parcByNum(f.num);
-    if(!b){ await persistParc({id:uid(), num:f.num, ps:f.ps||'', vol:f.vol||'', serie:f.serie||'', mat:f.mat||'', req:f.req||'', ref:f.res==='RF'}); add++; } }
+    if(!b){ await persistParc({id:uid(), num:f.num, ps:f.ps||'', vol:f.vol||'', serie:f.serie||'', prop:f.prop||'Club', mat:f.mat||'', req:f.req||'', ref:f.res==='RF'}); add++; } }
   toast(add ? `${add} bloc(s) ajouté(s) au parc` : 'Tous les blocs des fiches sont déjà dans le parc'); };
+
+/* ── étiquettes QR : planche A4 de 21 étiquettes 63,5 × 38,1 mm (3 × 7) ── */
+const TIV_URL = 'https://jsasub.github.io/TIV/';
+$('#pLab').onclick = () => {
+  if(!window.jspdf || typeof window.qrcode !== 'function'){ toast('Générateur PDF ou QR non chargé : vérifiez la connexion'); return; }
+  const q=$('#pSearch').value.trim().toLowerCase();
+  const l=PARC.filter(b=>!b.ref && (!q || [b.num,b.serie].join(' ').toLowerCase().includes(q))).sort(numSort);
+  if(!l.length){ toast('Aucun bloc dans la liste du parc'); return; }
+  const d=new window.jspdf.jsPDF({unit:'mm', format:'a4'});
+  const W=63.5, H=38.1, X0=7.21, Y0=15.15, PX=66.04;
+  l.forEach((b,i)=>{
+    const k=i%21; if(i && !k) d.addPage();
+    const x=X0+(k%3)*PX, y=Y0+Math.floor(k/3)*H;
+    d.setDrawColor(200,205,215); d.setLineWidth(.15); d.roundedRect(x+.5,y+.5,W-1,H-1,2,2);
+    const qr=qrcode(0,'M'); qr.addData(TIV_URL+'?bloc='+encodeURIComponent(b.num)); qr.make();
+    const n=qr.getModuleCount(), S=29, c=S/(n+2), qx=x+3, qy=y+(H-S)/2;
+    d.setFillColor(0,0,0);
+    for(let rr=0; rr<n; rr++) for(let cc=0; cc<n; cc++) if(qr.isDark(rr,cc)) d.rect(qx+(cc+1)*c, qy+(rr+1)*c, c+.02, c+.02, 'F');
+    const tx=x+34, tw=W-36.5, mid=tx+tw/2;
+    d.setTextColor(110,110,110); d.setFont('helvetica','bold'); d.setFontSize(7); d.text('JSA Subaquatique', mid, y+5, {align:'center', baseline:'middle'});
+    let fs=34; d.setFont('helvetica','bold'); do{ d.setFontSize(fs); fs-=1; } while(d.getTextWidth(String(b.num))>tw && fs>10);
+    d.setTextColor(11,69,168); d.text(String(b.num), mid, y+15, {align:'center', baseline:'middle'});
+    const col = b.ps==='230' ? [234,88,12] : b.ps==='200' ? [37,99,235] : [120,120,120];
+    d.setFillColor(...col); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5,'F');
+    d.setTextColor(255,255,255); d.setFontSize(11); d.text(b.ps ? b.ps+' bar' : '? bar', mid, y+25.85, {align:'center', baseline:'middle'});
+    d.setTextColor(40,40,40); d.setFont('helvetica','normal'); d.setFontSize(7.5);
+    let own=(b.prop||'Club')+(b.vol?' · '+b.vol+' L':''); while(d.getTextWidth(own)>tw && own.length>3) own=own.slice(0,-2)+'…';
+    d.text(own, mid, y+32.8, {align:'center', baseline:'middle'});
+  });
+  saveFile(`Etiquettes_QR_blocs_JSAS_${today()}.pdf`, d.output('blob'));
+};
 
 /* ── ouverture directe d'un bloc : adresse …?bloc=12 ou …#bloc-12 (étiquettes QR) ── */
 const wanted = (new URLSearchParams(location.search).get('bloc') || (location.hash.match(/^#bloc-(.+)$/)||[])[1] || '').trim();
