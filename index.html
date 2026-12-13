@@ -88,6 +88,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
   <label class="t" style="font-size:18px">N° du bloc (club)</label>
   <button type="button" id="pickBtn" class="pick"></button>
   <input type="text" id="num" list="blocs" autocomplete="off" placeholder="N° du bloc" inputmode="text" hidden><datalist id="blocs"></datalist>
+  <button type="button" class="pick" id="scanBtn" style="min-height:56px;font-size:18px;margin-top:8px">📷 Scanner le QR code du bloc</button>
   <button type="button" class="lnk" id="manualBtn">Bloc absent de la liste : saisir le n°</button>
   <div id="known" class="ech" style="color:var(--mut);font-size:14px"></div>
   <div class="press" style="margin-top:12px"><label class="t">Pression de gonflage</label><div class="seg" id="ps" data-f="ps"><button data-v="200">200 bar</button><button data-v="230">230 bar</button></div></div>
@@ -229,7 +230,8 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
     <button class="btn sec" id="pModel">Modèle CSV</button>
     <button class="btn sec" id="pFromF">Créer depuis les fiches</button>
     <button class="btn" id="pLab" style="flex-basis:100%">Étiquettes QR à imprimer (PDF)</button>
-    <p style="flex-basis:100%;margin:0;font-size:14px;color:var(--mut)">Ces QR codes sont propres à la JSAS : ils ouvrent la fiche TIV du club. Ils ne sont pas liés à la FFESSM et ne remplacent ni l’identification fédérale du bloc ni la saisie sur tiv.ffessm.fr.</p>
+    <div class="seg" id="qrType" style="flex-basis:100%"><button type="button" data-v="ffessm" aria-pressed="true">QR officiel FFESSM</button><button type="button" data-v="jsas">QR fiche club JSAS</button></div>
+    <p style="flex-basis:100%;margin:0;font-size:14px;color:var(--mut)" id="qrNote"></p>
   </div>
   <p id="pCount" style="color:var(--mut);font-size:14px"></p>
   <div id="pList"></div>
@@ -241,6 +243,13 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
     <div class="seg" id="pf"><button data-v="" aria-pressed="true">Tous</button><button data-v="200">200 bar</button><button data-v="230">230 bar</button><button data-v="todo">À inspecter</button></div>
     <div class="tiles" id="pgrid"></div>
     <p id="pEmpty" style="color:var(--mut);text-align:center" hidden>Aucun bloc dans la liste du parc. Ajoutez-les dans l’onglet Parc, ou saisissez le n° à la main.</p>
+  </div>
+</dialog>
+<dialog id="scan" class="full"><div class="ph"><b>Scanner le QR code</b><button id="scanClose" type="button">Fermer</button></div>
+  <div class="pbody">
+    <video id="scanVid" playsinline muted style="width:100%;max-height:60dvh;background:#000;border-radius:12px" hidden></video>
+    <p id="scanMsg" style="text-align:center;font-size:16px">Visez le QR code de l’étiquette (FFESSM ou JSAS).</p>
+    <label class="btn sec" style="display:flex;align-items:center;justify-content:center;max-width:none">Prendre une photo du QR code<input type="file" id="scanFile" accept="image/*" capture="environment" hidden></label>
   </div>
 </dialog>
 <dialog id="pdlg"><form id="pForm">
@@ -275,6 +284,7 @@ dialog .seg{margin-top:14px}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 {
 const LOGO = document.querySelector('header img').src;
@@ -699,7 +709,7 @@ function renderParc(){
   const act=PARC.filter(b=>!b.ref);
   $('#pCount').textContent = `${act.length} bloc(s) en service (${act.filter(b=>b.ps==='200').length} à 200 bar, ${act.filter(b=>b.ps==='230').length} à 230 bar)${PARC.length-act.length?`, ${PARC.length-act.length} réformé(s)`:''}.`;
   $('#pList').innerHTML = l.map(b=>{ const st=reqState(b.req); const done=FICHES.some(f=>same(f.num,b.num)&&season(f)===y);
-    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b>${(()=>{ const lb=String(b.nomf||'').replace(/^\d+\s*/,'').trim().toUpperCase(); return lb && lb!=='JSAS' && lb!==String(b.prop||'').toUpperCase() ? ' <span style="font-size:13px">(nom FFESSM : '+esc(b.nomf)+')</span>' : ''; })()}<br>${b.fab?esc(b.fab)+' · ':''}${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}${b.iv?'<br>Dernière IV enregistrée : '+fmtD(b.iv):''}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
+    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b>${(()=>{ const lb=String(b.nomf||'').replace(/^\d+\s*/,'').trim().toUpperCase(); return lb && lb!=='JSAS' && lb!==String(b.prop||'').toUpperCase() ? ' <span style="font-size:13px">(nom FFESSM : '+esc(b.nomf)+')</span>' : ''; })()}<br>${b.fab?esc(b.fab)+' · ':''}${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}${b.iv?'<br>Dernière IV enregistrée : '+fmtD(b.iv):''}${ffUrl(b)?'<br><a href="'+ffUrl(b)+'" style="color:var(--blue2)">Voir la fiche FFESSM</a>':''}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
       <div style="display:grid;gap:6px"><button class="pbtn" data-pe="${esc(b.id)}">Modifier</button><button class="trash" data-pd="${esc(b.id)}">Supprimer</button></div></div>`; }).join('')
     || '<div class="empty">Liste du parc vide. Ajoutez les blocs un par un, importez un fichier CSV (Excel), ou créez la liste à partir des fiches déjà enregistrées.</div>';
 }
@@ -748,6 +758,17 @@ $('#pFromF').onclick = async () => { let add=0;
 
 /* ── étiquettes QR : planche A4 de 21 étiquettes 63,5 × 38,1 mm (3 × 7) ── */
 const TIV_URL = 'https://jsasub.github.io/TIV/';
+/* Identifiants des fabricants dans l'application tiv.ffessm.fr (liste « Fabricant » de la page Informations bloc) */
+const FAB_FFESSM = {'ALCAN':'987a3f89-0be5-4442-9585-ec977b341f75','ANCIENS ÉTABLISSEMENTS POULET (AP)':'a5b1acf8-379c-4f06-acc7-f4a1471a518c','APOLDAER':'5ad24e7b-8c89-436d-83dd-89c9487d324b','CATALINA':'dbbc8cd6-1d19-40ae-b74c-d2ec89817c15','CTCO':'a9f5c68a-01e2-4fec-ac2f-cbf1bf9fc01b','EM ANZIN':'b700c082-c7ec-447e-aa58-d7155323f61b','EUROCYLINDER SYSTEMS ECS':'6286e113-443f-4d38-82e0-6e5d423d11f3','FABER':'591f3f8f-2ae4-45cd-b802-39dd313528bf','HEISER':'fb58bf78-12dc-4049-8a8b-02af47ace016','ISER':'8dc66dd3-7007-4cde-8a21-8e810a456d5b','IWKA':'a9e8bdbf-b0ac-42d7-b926-f831ce097e4f','LUXFER':'3de6b216-1320-4208-9363-faa3afb5b0f2','MANNESMANN':'492e7624-51ab-4bb4-8c03-bef1394491a7','MCS':'8073edcf-4f15-4452-820b-2b218f47dd0a','MES ALUMINIUM':'0c86482d-2a21-4467-9774-d6a94fb93423','MILMET SA':'34e754ee-6cff-4909-88f5-2b2506e5b162','OLAER':'e866e07c-26a5-48b0-aaae-2dd18d7ba064','PRODUCTOS TUBULARES (PT)':'ca3cd102-ac66-4ec7-ae93-b785424ad46c','ROTH':'3b3feb52-cb01-4699-9f67-9d7e924de3ea','SINOGES':'5797c202-15e7-4155-9236-cd9e902fc266','SOCIÉTE DE FORGEAGE DE RIVE-DE-GIER (SFR)':'6c8f1e7c-897d-4fd5-9233-a2b241f45f7a','SOCIÉTÉ MÉTALLURGIQUE DE GERZAT (SMG)':'2f9a4447-4c20-4428-b1df-3ea31dc8ef3a','TENARIS DALMINE (TDL)':'229d74f5-ed19-4b4d-bdd8-ac35c925626a','VALLOUREC':'0e04b130-6366-439f-83b7-459ecce29bb2','VITKOVICE':'2a7a4170-8137-4134-b972-07c2293c7b50','WORTHINGTON':'de6579eb-8288-4643-a985-d03a51f5ef62'};
+const serNorm = x => String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function fabGuid(fab){ const f=String(fab||'').trim().toUpperCase(); if(!f) return ''; if(FAB_FFESSM[f]) return FAB_FFESSM[f]; const k=Object.keys(FAB_FFESSM).find(n=>n.startsWith(f)||f.startsWith(n.split(' ')[0])); return k?FAB_FFESSM[k]:''; }
+function ffUrl(b){ const g=fabGuid(b.fab), sr=serNorm(b.serie); return g && sr ? `https://tiv.ffessm.fr/QR/Bloc/?Fabricant=${g}&Serie=${sr}` : ''; }
+let qrType='ffessm';
+function qrNote(){ $('#qrNote').textContent = qrType==='ffessm'
+  ? 'QR officiel FFESSM : flashé avec l’appareil photo, il affiche le statut fédéral du bloc sur tiv.ffessm.fr. Dans cette page, le bouton « Scanner le QR code du bloc » le reconnaît et ouvre la fiche du club. Un bloc sans fabricant ou n° de série reçoit le QR JSAS.'
+  : 'QR fiche club JSAS : il ouvre directement la fiche TIV du club pour ce bloc. Il est propre à la JSAS, n’est pas lié à la FFESSM et ne remplace pas la saisie sur tiv.ffessm.fr.'; }
+$('#qrType').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; qrType=b.dataset.v; $('#qrType').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); qrNote(); });
+qrNote();
 $('#pLab').onclick = () => {
   if(!window.jspdf || typeof window.qrcode !== 'function'){ toast('Générateur PDF ou QR non chargé : vérifiez la connexion'); return; }
   const q=$('#pSearch').value.trim().toLowerCase();
@@ -759,23 +780,63 @@ $('#pLab').onclick = () => {
     const k=i%21; if(i && !k) d.addPage();
     const x=X0+(k%3)*PX, y=Y0+Math.floor(k/3)*H;
     d.setDrawColor(200,205,215); d.setLineWidth(.15); d.roundedRect(x+.5,y+.5,W-1,H-1,2,2);
-    const qr=qrcode(0,'M'); qr.addData(TIV_URL+'?bloc='+encodeURIComponent(b.num)); qr.make();
-    const n=qr.getModuleCount(), S=27.5, c=S/(n+2), qx=x+3, qy=y+2.2;
+    const fu = qrType==='ffessm' ? ffUrl(b) : ''; const qr=qrcode(0,'L'); qr.addData(fu || TIV_URL+'?bloc='+encodeURIComponent(b.num)); qr.make();
+    const n=qr.getModuleCount(), S=29, c=S/(n+6), qx=x+2, qy=y+1.6;
     d.setFillColor(0,0,0);
-    for(let rr=0; rr<n; rr++) for(let cc=0; cc<n; cc++) if(qr.isDark(rr,cc)) d.rect(qx+(cc+1)*c, qy+(rr+1)*c, c+.02, c+.02, 'F');
+    for(let rr=0; rr<n; rr++) for(let cc=0; cc<n; cc++) if(qr.isDark(rr,cc)) d.rect(qx+(cc+3)*c, qy+(rr+3)*c, c+.02, c+.02, 'F');
     const tx=x+34, tw=W-36.5, mid=tx+tw/2;
     d.setTextColor(110,110,110); d.setFont('helvetica','bold'); d.setFontSize(7); d.text('JSA Subaquatique', mid, y+5, {align:'center', baseline:'middle'});
-    d.setFont('helvetica','normal'); d.setFontSize(5.8); d.setTextColor(90,90,90); d.text('QR club JSAS - non FFESSM', qx+S/2, y+H-3.3, {align:'center', baseline:'middle'});
+    d.setFont('helvetica','normal'); d.setFontSize(5.8); d.setTextColor(90,90,90); d.text(fu ? 'QR officiel FFESSM (tiv.ffessm.fr)' : 'QR club JSAS - non FFESSM', qx+S/2, y+H-3.3, {align:'center', baseline:'middle'});
     let fs=34; d.setFont('helvetica','bold'); do{ d.setFontSize(fs); fs-=1; } while(d.getTextWidth(String(b.num))>tw && fs>10);
     d.setTextColor(11,69,168); d.text(String(b.num), mid, y+15, {align:'center', baseline:'middle'});
     const col = b.ps==='230' ? [234,88,12] : b.ps==='200' ? [37,99,235] : [120,120,120];
-    d.setFillColor(...col); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5,'F');
-    d.setTextColor(255,255,255); d.setFontSize(11); d.text(b.ps ? b.ps+' bar' : '? bar', mid, y+25.85, {align:'center', baseline:'middle'});
+    if(b.ps){ d.setFillColor(...col); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5,'F'); d.setTextColor(255,255,255); d.setFontSize(11); d.text(b.ps+' bar', mid, y+25.85, {align:'center', baseline:'middle'}); }
+    else { d.setDrawColor(120,120,120); d.setLineWidth(.3); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5); d.setTextColor(90,90,90); d.setFontSize(10); d.text('bar', tx+tw-3, y+25.85, {align:'right', baseline:'middle'}); }
     d.setTextColor(40,40,40); d.setFont('helvetica','normal'); d.setFontSize(7.5);
     let own=(b.prop||'Club')+(b.vol?' · '+b.vol+' L':''); while(d.getTextWidth(own)>tw && own.length>3) own=own.slice(0,-2)+'…';
     d.text(own, mid, y+32.8, {align:'center', baseline:'middle'});
   });
   saveFile(`Etiquettes_QR_blocs_JSAS_${today()}.pdf`, d.output('blob'));
+};
+
+/* ── scanner : QR FFESSM (Fabricant + Serie) ou QR JSAS (?bloc=) ── */
+let scanStream=null, scanRun=false;
+function blocFromQR(txt){
+  try{ const u=new URL(txt.trim());
+    if(/tiv\.ffessm\.fr$/i.test(u.hostname)){ const sr=serNorm(u.searchParams.get('Serie')||u.searchParams.get('NumeroSerie')); return {b:PARC.find(x=>serNorm(x.serie)===sr), label:'n° de série '+sr}; }
+    const n=u.searchParams.get('bloc') || (u.hash.match(/^#bloc-(.+)$/)||[])[1]; if(n) return {b:parcByNum(decodeURIComponent(n)), num:decodeURIComponent(n), label:'bloc n° '+decodeURIComponent(n)};
+  }catch(e){}
+  return {b:null, label:txt.slice(0,60)};
+}
+async function onScan(txt){
+  stopScan(); $('#scan').close();
+  const {b, num, label} = blocFromQR(txt);
+  if(!b){ toast(num ? `Bloc n° ${num} absent de la liste du parc` : `QR code lu (${label}) mais aucun bloc correspondant dans le parc`); if(num){ load(blank()); F.num=num; $('#num').value=num; manual=true; numUI(); } return; }
+  showTab('f'); const prev=F.num; F.num=b.num; if(await dupCheck()) return; F.num=prev; if(F.num && !same(F.num,b.num)) load(blank()); fromParc(b); window.scrollTo(0,0); toast(`Bloc n° ${b.num} reconnu`);
+}
+function stopScan(){ scanRun=false; if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; } $('#scanVid').hidden=true; }
+async function startScan(){
+  $('#scanMsg').textContent='Visez le QR code de l’étiquette (FFESSM ou JSAS).'; $('#scan').showModal();
+  if(!navigator.mediaDevices?.getUserMedia || typeof jsQR!=='function'){ $('#scanMsg').textContent='Caméra indisponible ici : prenez une photo du QR code.'; return; }
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const v=$('#scanVid'); v.srcObject=scanStream; v.hidden=false; await v.play(); scanRun=true;
+    const c=document.createElement('canvas'), x=c.getContext('2d',{willReadFrequently:true});
+    const tick=()=>{ if(!scanRun) return; if(v.videoWidth){ const w=Math.min(800,v.videoWidth), h=Math.round(w*v.videoHeight/v.videoWidth); c.width=w; c.height=h; x.drawImage(v,0,0,w,h);
+        const q=jsQR(x.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'}); if(q && q.data){ onScan(q.data); return; } }
+      requestAnimationFrame(tick); };
+    tick();
+  }catch(e){ $('#scanMsg').textContent='Caméra refusée ou indisponible : prenez une photo du QR code.'; stopScan(); }
+}
+$('#scanBtn').onclick = startScan;
+$('#scanClose').onclick = () => { stopScan(); $('#scan').close(); };
+$('#scan').addEventListener('close', stopScan);
+$('#scanFile').onchange = async e => {
+  const f=e.target.files[0]; e.target.value=''; if(!f) return; if(typeof jsQR!=='function'){ toast('Lecteur de QR non chargé : vérifiez la connexion'); return; }
+  const img=new Image(); img.onload=()=>{ const sc=Math.min(1, 2400/Math.max(img.width,img.height)), w=Math.round(img.width*sc), h=Math.round(img.height*sc);
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(img,0,0,w,h);
+    const q=jsQR(x.getImageData(0,0,w,h).data,w,h); URL.revokeObjectURL(img.src); if(q && q.data) onScan(q.data); else $('#scanMsg').textContent='Aucun QR code trouvé sur la photo : recommencez en vous rapprochant.'; };
+  img.src=URL.createObjectURL(f);
 };
 
 /* ── ouverture directe d'un bloc : adresse …?bloc=12 ou …#bloc-12 (étiquettes QR) ── */
