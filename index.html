@@ -249,6 +249,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
   <label class="t">Pression de gonflage</label><div class="seg" id="pdPs"><button type="button" data-v="200">200 bar</button><button type="button" data-v="230">230 bar</button></div>
   <label class="t">Volume (L)</label><div class="seg vol" id="pdVol"></div>
   <label class="t" for="pdProp">Propriétaire</label><input type="text" id="pdProp" list="props" autocomplete="off" placeholder="Club">
+  <label class="t" for="pdFab">Fabricant</label><input type="text" id="pdFab" autocomplete="off">
   <label class="t" for="pdSerie">N° de série</label><input type="text" id="pdSerie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="pdMat"><button type="button" data-v="Acier">Acier</button><button type="button" data-v="Aluminium">Aluminium</button></div>
   <label class="t" for="pdReq">Dernière requalification</label><input type="month" id="pdReq">
@@ -698,7 +699,7 @@ function renderParc(){
   const act=PARC.filter(b=>!b.ref);
   $('#pCount').textContent = `${act.length} bloc(s) en service (${act.filter(b=>b.ps==='200').length} à 200 bar, ${act.filter(b=>b.ps==='230').length} à 230 bar)${PARC.length-act.length?`, ${PARC.length-act.length} réformé(s)`:''}.`;
   $('#pList').innerHTML = l.map(b=>{ const st=reqState(b.req); const done=FICHES.some(f=>same(f.num,b.num)&&season(f)===y);
-    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b><br>${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
+    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b>${(()=>{ const lb=String(b.nomf||'').replace(/^\d+\s*/,'').trim().toUpperCase(); return lb && lb!=='JSAS' && lb!==String(b.prop||'').toUpperCase() ? ' <span style="font-size:13px">(nom FFESSM : '+esc(b.nomf)+')</span>' : ''; })()}<br>${b.fab?esc(b.fab)+' · ':''}${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}${b.iv?'<br>Dernière IV enregistrée : '+fmtD(b.iv):''}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
       <div style="display:grid;gap:6px"><button class="pbtn" data-pe="${esc(b.id)}">Modifier</button><button class="trash" data-pd="${esc(b.id)}">Supprimer</button></div></div>`; }).join('')
     || '<div class="empty">Liste du parc vide. Ajoutez les blocs un par un, importez un fichier CSV (Excel), ou créez la liste à partir des fiches déjà enregistrées.</div>';
 }
@@ -709,7 +710,7 @@ const segVal = id => $('#'+id).querySelector('[aria-pressed=true]')?.dataset.v |
 let pEdit=null;
 function openParc(b){
   pEdit = b ? b.id : null; $('#pdTitle').textContent = b ? `Bloc n° ${b.num}` : 'Nouveau bloc'; $('#pdErr').textContent='';
-  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdReq').value=b?.req||''; $('#pdRef').checked=!!b?.ref;
+  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdFab').value=b?.fab||''; $('#pdReq').value=b?.req||''; $('#pdRef').checked=!!b?.ref;
   setSeg('pdPs', b?.ps||''); setSeg('pdVol', b?.vol||''); setSeg('pdMat', b?.mat||''); $('#pdlg').showModal();
 }
 $('#pAdd').onclick = () => openParc(null);
@@ -718,7 +719,7 @@ $('#pForm').addEventListener('submit', async e => { e.preventDefault();
   const num=$('#pdNum').value.trim(); if(!num){ $('#pdErr').textContent='N° du bloc obligatoire'; return; }
   if(PARC.some(b=>same(b.num,num) && b.id!==pEdit)){ $('#pdErr').textContent=`Le n° ${num} existe déjà dans le parc : un n° ne peut servir qu’une fois.`; return; }
   const old = PARC.find(b=>b.id===pEdit) || {id:uid()};
-  await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), prop:$('#pdProp').value.trim()||'Club', mat:segVal('pdMat'), req:$('#pdReq').value, ref:$('#pdRef').checked});
+  await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), prop:$('#pdProp').value.trim()||'Club', fab:$('#pdFab').value.trim(), mat:segVal('pdMat'), req:$('#pdReq').value, ref:$('#pdRef').checked});
   $('#pdlg').close(); toast(`Bloc n° ${num} enregistré`); });
 $('#pList').addEventListener('click', async e => {
   const ed=e.target.closest('[data-pe]'); if(ed){ openParc(PARC.find(b=>b.id===ed.dataset.pe)); return; }
@@ -730,12 +731,13 @@ $('#pCsv').onchange = async e => {
   const file=e.target.files[0]; if(!file) return; const txt=(await file.text()).replace(/^﻿/,''); e.target.value='';
   const lines=txt.split(/\r?\n/).filter(x=>x.trim()); if(lines.length<2){ toast('Fichier vide'); return; }
   const sep=lines[0].includes(';')?';':','; const head=lines[0].toLowerCase().split(sep).map(h=>h.trim().replace(/^"|"$/g,''));
-  const ix=k=>head.findIndex(h=>h.startsWith(k)); const iN=ix('num'), iP=ix('pres'), iV=ix('vol'), iS=head.findIndex(h=>h.includes('serie')||h.includes('série')), iM=ix('mat'), iR=head.findIndex(h=>h.includes('requal')), iO=head.findIndex(h=>h.startsWith('propri'));
+  const ix=k=>head.findIndex(h=>h.startsWith(k)); const iN=ix('num'), iP=ix('pres'), iV=ix('vol'), iS=head.findIndex(h=>h.includes('serie')||h.includes('série')), iM=ix('mat'), iR=head.findIndex(h=>h.includes('requal')), iO=head.findIndex(h=>h.startsWith('propri')), iF=head.findIndex(h=>h.startsWith('fabri')), iI=head.findIndex(h=>h.includes('inspection')), iX=head.findIndex(h=>h.startsWith('reform')), iNF=head.findIndex(h=>h.startsWith('nom_'));
   if(iN<0){ toast('Colonne « numero » introuvable'); return; }
   let add=0, upd=0;
   for(const l of lines.slice(1)){ const c=l.split(sep).map(x=>x.trim().replace(/^"|"$/g,'')); const num=c[iN]; if(!num) continue;
     const b=parcByNum(num), n=b?{...b}:{id:uid(), num, ref:false};
-    if(iP>=0 && c[iP]) n.ps=c[iP].replace(/\D/g,''); if(iV>=0 && c[iV]) n.vol=c[iV].replace('.',','); if(iS>=0 && c[iS]) n.serie=c[iS]; if(iO>=0) n.prop=c[iO]||'Club'; else if(!n.prop) n.prop='Club';
+    if(iP>=0 && c[iP]) n.ps=c[iP].replace(/\D/g,''); if(iV>=0 && c[iV]) n.vol=c[iV].replace('.',','); if(iS>=0 && c[iS]) n.serie=c[iS]; if(iO>=0) n.prop=c[iO]||'Club'; else if(!n.prop) n.prop='Club'; if(iF>=0 && c[iF]) n.fab=c[iF]; if(iNF>=0 && c[iNF]) n.nomf=c[iNF]; if(iX>=0) n.ref=/^(oui|x|1|true)/i.test(c[iX]||'');
+    if(iI>=0 && c[iI]){ const m=c[iI].match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); n.iv = m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : (/^\d{4}-\d{2}-\d{2}/.test(c[iI]) ? c[iI].slice(0,10) : n.iv||''); }
     if(iM>=0 && c[iM]) n.mat=/^al/i.test(c[iM])?'Aluminium':'Acier'; if(iR>=0 && c[iR]) n.req=pMonth(c[iR]);
     await persistParc(n); b?upd++:add++; }
   toast(`${add} bloc(s) ajouté(s), ${upd} mis à jour`); };
