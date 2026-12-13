@@ -9,3 +9,5 @@ PDF de la fiche (2 par A4), bilan de la saison et export CSV.
 - Données : base Firebase du club (projet palanquees-jsas), branche `tiv_fiches`
 - Connexion : mêmes comptes que l'application palanquées
 - Règle Firebase nécessaire : `"tiv_fiches": { ".read": "auth != null", ".write": "auth != null" }`
+
+Les étiquettes QR générées par la page sont propres à la JSAS : elles ouvrent la fiche TIV du club (https://jsasub.github.io/TIV/?bloc=N°). Elles ne sont pas liées à la FFESSM et ne remplacent pas la saisie sur tiv.ffessm.fr.
