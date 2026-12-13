@@ -1,0 +1,66 @@
+{
+  "rules": {
+    "roles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "tiv_fiches": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).child('tiv').val() === true",
+      ".write": "auth != null && root.child('roles').child(auth.uid).child('tiv').val() === true"
+    },
+    "plongeurs": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "palanquees": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "sessions": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "dpInfo": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "historique": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "test": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "test-button": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "palanquee_locks": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "dp_online": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "backups": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "dp_database": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "dp_validated": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "tiv_parc": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).child('tiv').val() === true",
+      ".write": "auth != null && root.child('roles').child(auth.uid).child('tiv').val() === true"
+    }
+  }
+}
