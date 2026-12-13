@@ -213,7 +213,8 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
 .tile b{font-size:34px;line-height:1}
 .tile.p230{border-color:#f97316}.tile.p200{border-color:#3b82f6}
 .tile .m{font-size:13px;color:var(--mut)}
-.tile.done{opacity:.55}.tile.done .m{color:var(--ok);font-weight:bold}
+.tile.done{opacity:.55}
+.tile.ref{border-style:dashed;border-color:var(--bad);opacity:.75}.tile.done .m{color:var(--ok);font-weight:bold}
 .pcard{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .pcard .n{font-size:30px;font-weight:bold;min-width:64px;text-align:center}
 .pcard .d{flex:1;font-size:14px;color:var(--mut)}
@@ -240,7 +241,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
 <dialog id="pick" class="full"><div class="ph"><b>Choisir le bloc</b><button id="pickClose" type="button">Fermer</button></div>
   <div class="pbody">
     <input type="text" id="pq" inputmode="numeric" autocomplete="off" placeholder="Taper le n°…">
-    <div class="seg" id="pf"><button data-v="" aria-pressed="true">Tous</button><button data-v="200">200 bar</button><button data-v="230">230 bar</button><button data-v="todo">À inspecter</button></div>
+    <div class="seg" id="pf"><button data-v="" aria-pressed="true">Tous</button><button data-v="200">200 bar</button><button data-v="230">230 bar</button><button data-v="todo">À inspecter</button><button data-v="ref">Réformés</button></div>
     <div class="tiles" id="pgrid"></div>
     <p id="pEmpty" style="color:var(--mut);text-align:center" hidden>Aucun bloc dans la liste du parc. Ajoutez-les dans l’onglet Parc, ou saisissez le n° à la main.</p>
   </div>
@@ -696,8 +697,8 @@ const parcByNum = n => PARC.find(b => same(b.num, n));
 let manual = false;
 function numUI(){
   const b = parcByNum(F.num);
-  $('#pickBtn').innerHTML = F.num ? `<span>N°</span><b>${esc(F.num)}</b>${b?'':'<small>(hors liste)</small>'}<small>changer</small>` : (PARC.some(x=>!x.ref) ? 'Choisir le bloc dans la liste' : 'Aucun bloc dans la liste : saisir le n° ci-dessous');
-  const showInput = manual || !PARC.some(x=>!x.ref);
+  $('#pickBtn').innerHTML = F.num ? `<span>N°</span><b>${esc(F.num)}</b>${b?'':'<small>(hors liste)</small>'}<small>changer</small>` : (PARC.length ? 'Choisir le bloc dans la liste' : 'Aucun bloc dans la liste : saisir le n° ci-dessous');
+  const showInput = manual || !PARC.length;
   $('#num').hidden = !showInput; $('#manualBtn').hidden = showInput;
 }
 function refreshParcViews(){ $('#props').innerHTML=[...new Set(['Club',...PARC.map(b=>b.prop).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join(''); numUI(); if(!$('#vParc').hidden) renderParc(); if(!$('#vBil').hidden) renderBilan(); if($('#pick').open) renderPick(); }
@@ -708,11 +709,11 @@ let pf='';
 function renderPick(){
   const q=$('#pq').value.trim().toLowerCase(), y=season(F);
   const done = n => FICHES.some(f => same(f.num,n) && season(f)===y);
-  const l = PARC.filter(b=>!b.ref && (!q || String(b.num).toLowerCase().includes(q)) && (!pf || (pf==='todo' ? !done(b.num) : b.ps===pf))).sort(numSort);
-  $('#pgrid').innerHTML = l.map(b=>`<button type="button" class="tile ${b.ps==='230'?'p230':b.ps==='200'?'p200':''} ${done(b.num)?'done':''}" data-id="${esc(b.id)}"><b>${esc(b.num)}</b>${pB(b.ps)}<span class="m">${done(b.num)?'✔ inspecté':(b.vol?esc(b.vol)+' L':'')}</span>${b.prop && !/^club$/i.test(b.prop)?`<span class="m">${esc(b.prop)}</span>`:''}</button>`).join('');
-  $('#pEmpty').hidden = PARC.some(b=>!b.ref);
+  const l = PARC.filter(b=>(!q || String(b.num).toLowerCase().includes(q)) && (!pf || (pf==='todo' ? !b.ref && !done(b.num) : pf==='ref' ? b.ref : b.ps===pf))).sort((a,c)=>(a.ref?1:0)-(c.ref?1:0) || numSort(a,c));
+  $('#pgrid').innerHTML = l.map(b=>`<button type="button" class="tile ${b.ps==='230'?'p230':b.ps==='200'?'p200':''} ${done(b.num)?'done':''} ${b.ref?'ref':''}" data-id="${esc(b.id)}"><b>${esc(b.num)}</b>${pB(b.ps)}<span class="m">${b.ref?'<span class="badge b-bad">Réformé</span>':done(b.num)?'✔ inspecté':(b.vol?esc(b.vol)+' L':'')}</span>${b.prop && !/^club$/i.test(b.prop)?`<span class="m">${esc(b.prop)}</span>`:''}</button>`).join('');
+  $('#pEmpty').hidden = PARC.length>0;
 }
-$('#pickBtn').onclick = () => { if(!PARC.some(b=>!b.ref)){ manual=true; numUI(); $('#num').focus(); return; } $('#pq').value=''; renderPick(); $('#pick').showModal(); };
+$('#pickBtn').onclick = () => { if(!PARC.length){ manual=true; numUI(); $('#num').focus(); return; } $('#pq').value=''; renderPick(); $('#pick').showModal(); };
 $('#pickClose').onclick = () => $('#pick').close();
 $('#pq').oninput = renderPick;
 $('#pf').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; pf=b.dataset.v; $('#pf').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); renderPick(); });
