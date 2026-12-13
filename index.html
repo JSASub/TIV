@@ -505,7 +505,7 @@ $('#num').addEventListener('change', async () => {
   $('#serie').value=F.serie; $('#req').value=showMY(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = `Caractéristiques reprises de la fiche du ${fmtD(prev.date)} : vérifiez-les.`; autoR(); update();
 });
-function autoR(){ const s=reqState(F.req, F.date); if(s && s.code!=='ok' && !F.dR){ F.dR=true; document.querySelector('#dem [data-d=dR]').setAttribute('aria-pressed','true'); } }
+function autoR(){ /* la demande de requalification est cochée par le TIV uniquement : l’échéance déclenche seulement une alerte */ }
 function update(){
   const s = reqState(F.req, F.date);
   $('#ech').innerHTML = s ? `Échéance : <b>${fmtM(echeance(F.req))}</b> <span class="badge ${s.c}">${s.t}</span>` : '<span style="color:var(--mut)">Échéance calculée : dernière requalification + 6 ans</span>';
