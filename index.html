@@ -850,10 +850,18 @@ $('#pLab').onclick = () => {
     let fs=34; d.setFont('helvetica','bold'); do{ d.setFontSize(fs); fs-=1; } while(d.getTextWidth(String(b.num))>tw && fs>10);
     d.setTextColor(11,69,168); d.text(String(b.num), mid, y+15, {align:'center', baseline:'middle'});
     const col = b.ps==='230' ? [234,88,12] : b.ps==='200' ? [37,99,235] : b.ps==='176' ? [22,163,74] : [120,120,120];
-    if(b.ps){ d.setFillColor(...col); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5,'F'); d.setTextColor(255,255,255); d.setFontSize(11); d.text(b.ps+' bar', mid, y+25.85, {align:'center', baseline:'middle'}); }
-    else { d.setDrawColor(120,120,120); d.setLineWidth(.3); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5); d.setTextColor(90,90,90); d.setFontSize(10); d.text('bar', tx+tw-3, y+25.85, {align:'right', baseline:'middle'}); }
+    // zone pression (gauche) et zone volume (droite), côte à côte
+    const pw=tw*0.56, px=tx+1, pwi=pw-1.6, vx=tx+pw+0.4, vwi=tw-pw-1.4, zy=y+22.3, zh=6.8;
+    const fit=(t,w,fs,bold)=>{ d.setFont('helvetica',bold?'bold':'normal'); let f=fs; d.setFontSize(f); while(d.getTextWidth(t)>w-1.2 && f>6){ f-=.5; d.setFontSize(f); } };
+    if(b.ps){ d.setFillColor(...col); d.roundedRect(px,zy,pwi,zh,1.5,1.5,'F'); d.setTextColor(255,255,255); fit(b.ps+' bar',pwi,10.5,true); d.text(b.ps+' bar', px+pwi/2, zy+zh/2, {align:'center', baseline:'middle'}); }
+    else { d.setDrawColor(120,120,120); d.setLineWidth(.3); d.roundedRect(px,zy,pwi,zh,1.5,1.5); d.setTextColor(90,90,90); d.setFont('helvetica','bold'); d.setFontSize(9); d.text('bar', px+pwi-1.2, zy+zh/2, {align:'right', baseline:'middle'}); }
+    d.setDrawColor(40,40,40); d.setLineWidth(.35); d.roundedRect(vx,zy,vwi,zh,1.5,1.5);
+    d.setTextColor(20,20,20);
+    if(b.vol){ const vt=b.vol+' L'; fit(vt,vwi,10.5,true); d.text(vt, vx+vwi/2, zy+zh/2, {align:'center', baseline:'middle'}); }
+    else { d.setFont('helvetica','bold'); d.setFontSize(9); d.setTextColor(90,90,90); d.text('L', vx+vwi-1.2, zy+zh/2, {align:'right', baseline:'middle'}); }
+    // propriétaire sur sa propre ligne
     d.setTextColor(40,40,40); d.setFont('helvetica','normal'); d.setFontSize(7.5);
-    let own=(b.prop||'Club')+(b.vol?' · '+b.vol+' L':''); while(d.getTextWidth(own)>tw && own.length>3) own=own.slice(0,-2)+'…';
+    let own=b.prop||'Club'; while(d.getTextWidth(own)>tw && own.length>3) own=own.slice(0,-2)+'…';
     d.text(own, mid, y+32.8, {align:'center', baseline:'middle'});
   });
   saveFile(`Etiquettes_QR_blocs_JSAS_${today()}.pdf`, d.output('blob'));
