@@ -96,7 +96,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
   <label class="t" for="prop">Propriétaire</label><input type="text" id="prop" list="props" autocomplete="off" placeholder="Club"><datalist id="props"></datalist>
   <label class="t" for="serie">N° de série</label><input type="text" id="serie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="mat" data-f="mat"><button data-v="Acier">Acier</button><button data-v="Aluminium">Aluminium</button></div>
-  <label class="t" for="req">Dernière requalification</label><input type="text" inputmode="numeric" placeholder="JJ/MM/AAAA" maxlength="10" autocomplete="off" id="req">
+  <label class="t" for="req">Dernière requalification</label><input type="date" id="req">
   <div class="ech" id="ech"></div>
 </section>
 
@@ -262,7 +262,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
   <label class="t" for="pdFab">Fabricant</label><input type="text" id="pdFab" autocomplete="off">
   <label class="t" for="pdSerie">N° de série</label><input type="text" id="pdSerie" autocomplete="off">
   <label class="t">Matériau</label><div class="seg" id="pdMat"><button type="button" data-v="Acier">Acier</button><button type="button" data-v="Aluminium">Aluminium</button></div>
-  <label class="t" for="pdReq">Dernière requalification</label><input type="text" inputmode="numeric" placeholder="JJ/MM/AAAA" maxlength="10" autocomplete="off" id="pdReq">
+  <label class="t" for="pdReq">Dernière requalification</label><input type="date" id="pdReq">
   <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="pdRef" style="width:24px;height:24px">Bloc réformé (n’apparaît plus dans la liste de choix)</label>
   <div id="pdErr" style="color:var(--bad);font-weight:bold;margin-top:8px"></div>
   <div class="seg" style="margin-top:14px"><button type="button" id="pdCancel">Annuler</button><button type="submit" style="background:var(--blue);border-color:var(--blue);color:#fff">Enregistrer</button></div>
@@ -320,6 +320,7 @@ function toYM(v){ v=String(v||'').trim(); let m;
   return ''; }
 function okYM(y,mo){ return mo>=1 && mo<=12 && y>=1950 && y<=2100 ? `${y}-${String(mo).padStart(2,'0')}` : ''; }
 function okYMD(y,mo,d){ if(!okYM(y,mo)) return ''; const last=new Date(y,mo,0).getDate(); return d>=1 && d<=last ? `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}` : ''; }
+const dateVal = v => !v ? '' : v.length===7 ? v+'-01' : v;   /* valeur pour un champ date (anciennes dates mois/année → 1er du mois) */
 const showMY = v => { if(!v) return ''; const p=v.split('-'); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : `${p[1]}/${p[0]}`; };
 function addYears(v, n){ if(!v) return ''; const p=v.split('-').map(Number);
   if(p.length===2) return `${p[0]+n}-${String(p[1]).padStart(2,'0')}`;
@@ -464,7 +465,7 @@ function blank(){ return {id:uid(), num:'', ps:'', vol:'', serie:'', prop:'', ma
 function setSeg(id, v){ document.querySelectorAll(`#${id} button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===String(v)))); }
 function load(f){
   F = JSON.parse(JSON.stringify(f));
-  $('#num').value=F.num; $('#serie').value=F.serie; $('#prop').value=F.prop||''; $('#req').value=showMY(F.req); $('#tiv').value=F.tiv; $('#date').value=F.date; $('#obs').value=F.obs;
+  $('#num').value=F.num; $('#serie').value=F.serie; $('#prop').value=F.prop||''; $('#req').value=dateVal(F.req); $('#tiv').value=F.tiv; $('#date').value=F.date; $('#obs').value=F.obs;
   ['ps','vol','mat','res'].forEach(k=>setSeg(k, F[k]));
   document.querySelectorAll('#dem button').forEach(b=>b.setAttribute('aria-pressed', String(!!F[b.dataset.d])));
   CTL.forEach(c=>{ const s=F.checks[c.k]||{}; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===s.s))); document.querySelector(`[data-o=${c.k}]`).value=s.o||''; });
@@ -484,9 +485,8 @@ $('#ctls').addEventListener('click', e => {
 $('#ctls').addEventListener('input', e => { const k=e.target.dataset.o; if(!k) return; (F.checks[k]||(F.checks[k]={s:'',o:''})).o=e.target.value; });
 $('#allok').onclick = () => { CTL.forEach(c=>{ const x=F.checks[c.k]||(F.checks[c.k]={s:'',o:''}); if(!x.s) x.s='ok'; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===x.s))); }); update(); };
 ['serie','prop','tiv','obs'].forEach(k => $('#'+k).addEventListener('input', e => { F[k]=e.target.value; }));
-myInput($('#req'));
 $('#req').addEventListener('input', e => { const v=toYM(e.target.value); if(v || !e.target.value){ F.req=v; autoR(); update(); } });
-$('#req').addEventListener('change', e => { F.req=toYM(e.target.value); if(e.target.value && !F.req) $('#ech').innerHTML='<span class="badge b-bad">Date non reconnue : tapez la date complète, par exemple 20/01/2021</span>'; else { autoR(); update(); } });
+$('#req').addEventListener('change', e => { F.req=toYM(e.target.value); if(e.target.value && !F.req) $('#ech').innerHTML='<span class="badge b-bad">Date non reconnue : choisissez la date dans le calendrier</span>'; else { autoR(); update(); } });
 $('#date').addEventListener('change', e => { F.date=e.target.value; autoR(); update(); });
 $('#num').addEventListener('input', e => { F.num=e.target.value.trim(); });
 const season = f => (f.date||'').slice(0,4);
@@ -503,7 +503,7 @@ $('#num').addEventListener('change', async () => {
   const prev = FICHES.filter(x=>x.num===F.num && x.id!==F.id).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
   if(!prev) { $('#known').textContent=''; return; }
   ['ps','vol','serie','mat','req'].forEach(k=>{ if(!F[k] && prev[k]) F[k]=prev[k]; });
-  $('#serie').value=F.serie; $('#req').value=showMY(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
+  $('#serie').value=F.serie; $('#req').value=dateVal(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = `Caractéristiques reprises de la fiche du ${fmtD(prev.date)} : vérifiez-les.`; autoR(); update();
 });
 function autoR(){ /* la demande de requalification est cochée par le TIV uniquement : l’échéance déclenche seulement une alerte */ }
@@ -704,7 +704,7 @@ function numUI(){
 }
 function refreshParcViews(){ $('#props').innerHTML=[...new Set(['Club',...PARC.map(b=>b.prop).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join(''); numUI(); if(!$('#vParc').hidden) renderParc(); if(!$('#vBil').hidden) renderBilan(); if($('#pick').open) renderPick(); }
 function fromParc(b){ F.num=b.num; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ if(b[k]) F[k]=b[k]; }); $('#prop').value=F.prop||'';
-  $('#num').value=F.num; $('#serie').value=F.serie||''; $('#req').value=showMY(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
+  $('#num').value=F.num; $('#serie').value=F.serie||''; $('#req').value=dateVal(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = 'Caractéristiques reprises de la liste du parc : vérifiez-les.'; autoR(); numUI(); update(); }
 let pf='';
 function renderPick(){
@@ -746,15 +746,14 @@ const segVal = id => $('#'+id).querySelector('[aria-pressed=true]')?.dataset.v |
 let pEdit=null;
 function openParc(b){
   pEdit = b ? b.id : null; $('#pdTitle').textContent = b ? `Bloc n° ${b.num}` : 'Nouveau bloc'; $('#pdErr').textContent='';
-  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdFab').value=b?.fab||''; $('#pdReq').value=showMY(b?.req); $('#pdRef').checked=!!b?.ref;
+  $('#pdNum').value=b?.num||''; $('#pdSerie').value=b?.serie||''; $('#pdProp').value=b?.prop||''; $('#pdFab').value=b?.fab||''; $('#pdReq').value=dateVal(b?.req); $('#pdRef').checked=!!b?.ref;
   setSeg('pdPs', b?.ps||''); setSeg('pdVol', b?.vol||''); setSeg('pdMat', b?.mat||''); $('#pdlg').showModal();
 }
-myInput($('#pdReq'));
 $('#pAdd').onclick = () => openParc(null);
 $('#pdCancel').onclick = () => $('#pdlg').close();
 $('#pForm').addEventListener('submit', async e => { e.preventDefault();
   const num=$('#pdNum').value.trim(); if(!num){ $('#pdErr').textContent='N° du bloc obligatoire'; return; }
-  if($('#pdReq').value.trim() && !toYM($('#pdReq').value)){ $('#pdErr').textContent='Dernière requalification : tapez la date complète, par exemple 20/01/2021'; return; }
+  if($('#pdReq').value.trim() && !toYM($('#pdReq').value)){ $('#pdErr').textContent='Dernière requalification : date non reconnue'; return; }
   if(PARC.some(b=>same(b.num,num) && b.id!==pEdit)){ $('#pdErr').textContent=`Le n° ${num} existe déjà dans le parc : un n° ne peut servir qu’une fois.`; return; }
   const old = PARC.find(b=>b.id===pEdit) || {id:uid()};
   await persistParc({...old, num, ps:segVal('pdPs'), vol:segVal('pdVol'), serie:$('#pdSerie').value.trim(), prop:$('#pdProp').value.trim()||'Club', fab:$('#pdFab').value.trim(), mat:segVal('pdMat'), req:toYM($('#pdReq').value), ref:$('#pdRef').checked});
