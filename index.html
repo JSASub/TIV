@@ -486,7 +486,7 @@ $('#ctls').addEventListener('click', e => {
   b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.v===c.s))); update();
 });
 $('#ctls').addEventListener('input', e => { const k=e.target.dataset.o; if(!k) return; (F.checks[k]||(F.checks[k]={s:'',o:''})).o=e.target.value; });
-$('#allok').onclick = () => { CTL.forEach(c=>{ const x=F.checks[c.k]||(F.checks[c.k]={s:'',o:''}); if(!x.s) x.s='ok'; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===x.s))); }); update(); };
+$('#allok').onclick = () => { CTL.forEach(c=>{ const x=F.checks[c.k]||(F.checks[c.k]={s:'',o:''}); x.s='ok'; document.querySelectorAll(`.ctl[data-k=${c.k}] .seg button`).forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.v===x.s))); }); update(); };
 ['serie','prop','tiv','obs'].forEach(k => $('#'+k).addEventListener('input', e => { F[k]=e.target.value; }));
 $('#req').addEventListener('input', e => { const v=toYM(e.target.value); if(v || !e.target.value){ F.req=v; autoR(); update(); } });
 $('#req').addEventListener('change', e => { F.req=toYM(e.target.value); if(e.target.value && !F.req) $('#ech').innerHTML='<span class="badge b-bad">Date non reconnue : choisissez la date dans le calendrier</span>'; else { autoR(); update(); } });
