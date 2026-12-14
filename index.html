@@ -91,7 +91,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
   <button type="button" class="pick" id="scanBtn" style="min-height:56px;font-size:18px;margin-top:8px">📷 Scanner le QR code du bloc</button>
   <button type="button" class="lnk" id="manualBtn">Bloc absent de la liste : saisir le n°</button>
   <div id="known" class="ech" style="color:var(--mut);font-size:14px"></div>
-  <div class="press" style="margin-top:12px"><label class="t">Pression de gonflage</label><div class="seg" id="ps" data-f="ps"><button data-v="200">200 bar</button><button data-v="230">230 bar</button></div></div>
+  <div class="press" style="margin-top:12px"><label class="t">Pression de gonflage</label><div class="seg" id="ps" data-f="ps"><button data-v="176">176 bar</button><button data-v="200">200 bar</button><button data-v="230">230 bar</button></div></div>
   <label class="t">Volume (L)</label><div class="seg vol" id="vol" data-f="vol"></div>
   <label class="t" for="prop">Propriétaire</label><input type="text" id="prop" list="props" autocomplete="off" placeholder="Club"><datalist id="props"></datalist>
   <label class="t" for="serie">N° de série</label><input type="text" id="serie" autocomplete="off">
@@ -161,7 +161,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
 .it .bd b{font-size:24px}
 .it .m{color:var(--mut);font-size:14px}
 .pb{display:inline-block;padding:1px 8px;border-radius:7px;font-weight:bold;font-size:14px;border:2px solid}
-.p200{background:#dbeafe;color:#1e40af;border-color:#3b82f6}.p230{background:#ffedd5;color:#9a3412;border-color:#f97316}
+.p176{background:#dcfce7;color:#166534;border-color:#22c55e}.p200{background:#dbeafe;color:#1e40af;border-color:#3b82f6}.p230{background:#ffedd5;color:#9a3412;border-color:#f97316}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
 .trash{flex:none;min-height:44px;border:2px solid var(--bad);color:var(--bad);background:none;border-radius:10px;font-weight:bold;padding:0 10px;font-size:14px}
 </style>
@@ -211,7 +211,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}
 .tile{min-height:104px;border:2px solid var(--line);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px}
 .tile b{font-size:34px;line-height:1}
-.tile.p230{border-color:#f97316}.tile.p200{border-color:#3b82f6}
+.tile.p176{border-color:#22c55e}.tile.p230{border-color:#f97316}.tile.p200{border-color:#3b82f6}
 .tile .m{font-size:13px;color:var(--mut)}
 .tile.done{opacity:.55}
 .tile.ref{border-style:dashed;border-color:var(--bad);opacity:.75}.tile.done .m{color:var(--ok);font-weight:bold}
@@ -241,7 +241,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
 <dialog id="pick" class="full"><div class="ph"><b>Choisir le bloc</b><button id="pickClose" type="button">Fermer</button></div>
   <div class="pbody">
     <input type="text" id="pq" inputmode="numeric" autocomplete="off" placeholder="Taper le n°…">
-    <div class="seg" id="pf"><button data-v="" aria-pressed="true">Tous</button><button data-v="200">200 bar</button><button data-v="230">230 bar</button><button data-v="todo">À inspecter</button><button data-v="ref">Réformés</button></div>
+    <div class="seg" id="pf"><button data-v="" aria-pressed="true">Tous</button><button data-v="176">176 bar</button><button data-v="200">200 bar</button><button data-v="230">230 bar</button><button data-v="todo">À inspecter</button><button data-v="ref">Réformés</button></div>
     <div class="tiles" id="pgrid"></div>
     <p id="pEmpty" style="color:var(--mut);text-align:center" hidden>Aucun bloc dans la liste du parc. Ajoutez-les dans l’onglet Parc, ou saisissez le n° à la main.</p>
   </div>
@@ -256,7 +256,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
 <dialog id="pdlg"><form id="pForm">
   <h2 id="pdTitle">Bloc du parc</h2>
   <label class="t" for="pdNum">N° du bloc (club)</label><input type="text" id="pdNum" autocomplete="off" required style="font-size:26px;font-weight:bold;text-align:center">
-  <label class="t">Pression de gonflage</label><div class="seg" id="pdPs"><button type="button" data-v="200">200 bar</button><button type="button" data-v="230">230 bar</button></div>
+  <label class="t">Pression de gonflage</label><div class="seg" id="pdPs"><button type="button" data-v="176">176 bar</button><button type="button" data-v="200">200 bar</button><button type="button" data-v="230">230 bar</button></div>
   <label class="t">Volume (L)</label><div class="seg vol" id="pdVol"></div>
   <label class="t" for="pdProp">Propriétaire</label><input type="text" id="pdProp" list="props" autocomplete="off" placeholder="Club">
   <label class="t" for="pdFab">Fabricant</label><input type="text" id="pdFab" autocomplete="off">
@@ -540,7 +540,8 @@ $('#sigClear').onclick = sigClear;
 new ResizeObserver(sigSize).observe(cv);
 
 /* ── liste ── */
-function pB(ps){ return ps ? `<span class="pb ${ps==='230'?'p230':'p200'}">${esc(ps)} bar</span>` : ''; }
+const pCls = ps => ps==='230'?'p230':ps==='200'?'p200':ps==='176'?'p176':'';
+function pB(ps){ return ps ? `<span class="pb ${pCls(ps)||'p200'}">${esc(ps)} bar</span>` : ''; }
 function renderList(){
   $('#nb').textContent = FICHES.length ? `(${FICHES.length})` : '';
   const q = $('#q').value.trim().toLowerCase();
@@ -580,7 +581,7 @@ function seasonList(){ const set=new Set([String(new Date().getFullYear())]); FI
 function bilanData(){ const y=$('#bSeason').value; return FICHES.filter(f=>season(f)===y).sort(numSort); }
 function bilanStats(l){
   const c = fn => l.filter(fn).length;
-  return [['Fiches', l.length, ''], ['200 bar', c(f=>f.ps==='200'), ''], ['230 bar', c(f=>f.ps==='230'), ''],
+  return [['Fiches', l.length, ''], ['176 bar', c(f=>f.ps==='176'), ''], ['200 bar', c(f=>f.ps==='200'), ''], ['230 bar', c(f=>f.ps==='230'), ''],
     ['Aptes', c(f=>f.res==='A'), 'ok'], ['Non aptes', c(f=>f.res==='NA'), 'warn'], ['Réformés', c(f=>f.res==='RF'), 'bad'],
     ['Grenaillage', c(f=>f.dG), ''], ['Peinture', c(f=>f.dP), ''], ['Requalification', c(f=>f.dR), ''],
     ['Requalif. dépassée', c(f=>reqState(f.req,f.date)?.code==='bad'), 'bad'], ['Échéance < 12 mois', c(f=>reqState(f.req,f.date)?.code==='warn'), 'warn'],
@@ -621,7 +622,7 @@ $('#bPdf').onclick = () => {
     const st=reqState(f.req,f.date); const h=6.2; let x=10;
     if(i%2){ d.setFillColor(245,248,253); d.rect(10,yy,277,h,'F'); }
     const obs=[f.obs,...CTL.filter(c=>f.checks?.[c.k]?.o).map(c=>c.t.split('. ')[1]+' : '+f.checks[c.k].o)].filter(Boolean).join(' — ');
-    const vals=[[f.num,{b:1,s:10}],[f.ps?f.ps+' bar':'',{b:1,c:f.ps==='230'?[194,65,12]:[30,64,175]}],[f.vol],[f.mat==='Aluminium'?'Alu':f.mat?'Acier':''],[f.serie],[f.prop||''],[fmtM(f.req)],
+    const vals=[[f.num,{b:1,s:10}],[f.ps?f.ps+' bar':'',{b:1,c:f.ps==='230'?[194,65,12]:f.ps==='176'?[22,101,52]:[30,64,175]}],[f.vol],[f.mat==='Aluminium'?'Alu':f.mat?'Acier':''],[f.serie],[f.prop||''],[fmtM(f.req)],
       [fmtM(echeance(f.req)),{b:st&&st.code!=='ok',c:st?.code==='bad'?[198,40,40]:st?.code==='warn'?[180,83,9]:[0,0,0]}],[fmtD(f.date)],
       mark(zone(f,['ext'])),mark(zone(f,['int'])),mark(zone(f,['tamp1','tamp2']),'Validé','NON'),mark(zone(f,['rob'])),
       [RES[f.res]||'',{b:1,c:f.res==='A'?[21,128,61]:f.res==='NA'?[180,83,9]:[198,40,40]}],[[f.dG&&'G',f.dP&&'P',f.dR&&'R'].filter(Boolean).join(' · ')],[f.tiv],[obs]];
@@ -662,7 +663,7 @@ function drawFiche(d, f, y0){
   const c=[36,59,36,59], cxs=[X, X+36, X+95, X+131];
   const lab=(i,yy,h,t,fill=LT)=>{ rect(cxs[i],yy,c[i],h,fill); txt(t,cxs[i]+2,yy+h/2,{b:1,s:9}); };
   let h=11; lab(0,y,h,'N° du bloc'); rect(cxs[1],y,c[1],h); txt(f.num,cxs[1]+c[1]/2,y+h/2,{b:1,s:24,a:'center'});
-  lab(2,y,h,'Pression de gonflage',[246,195,68]); rect(cxs[3],y,c[3],h,[255,241,199]); opts(cxs[3]+2,y+h/2,[['200 bar',f.ps==='200'],['230 bar',f.ps==='230']],11,true); y+=h;
+  lab(2,y,h,'Pression de gonflage',[246,195,68]); rect(cxs[3],y,c[3],h,[255,241,199]); opts(cxs[3]+1.5,y+h/2,[['176',f.ps==='176'],['200',f.ps==='200'],['230 bar',f.ps==='230']],11,true); y+=h;
   h=7; lab(0,y,h,'Volume (L)'); rect(cxs[1],y,154,h); opts(cxs[1]+2,y+h/2,VOLS.map(v=>[v,f.vol===v]),9.5); y+=h;
   lab(0,y,h,'Propriétaire'); rect(cxs[1],y,154,h); txt(f.prop||'',cxs[1]+2,y+h/2,{s:10.5,b:1}); y+=h;
   lab(0,y,h,'N° de série'); rect(cxs[1],y,c[1],h); txt(f.serie,cxs[1]+2,y+h/2,{s:10}); lab(2,y,h,'Matériau'); rect(cxs[3],y,c[3],h); opts(cxs[3]+2,y+h/2,[['Acier',f.mat==='Acier'],['Aluminium',f.mat==='Aluminium']],10); y+=h;
@@ -710,7 +711,7 @@ function renderPick(){
   const q=$('#pq').value.trim().toLowerCase(), y=season(F);
   const done = n => FICHES.some(f => same(f.num,n) && season(f)===y);
   const l = PARC.filter(b=>(!q || String(b.num).toLowerCase().includes(q)) && (!pf || (pf==='todo' ? !b.ref && !done(b.num) : pf==='ref' ? b.ref : b.ps===pf))).sort((a,c)=>(a.ref?1:0)-(c.ref?1:0) || numSort(a,c));
-  $('#pgrid').innerHTML = l.map(b=>`<button type="button" class="tile ${b.ps==='230'?'p230':b.ps==='200'?'p200':''} ${done(b.num)?'done':''} ${b.ref?'ref':''}" data-id="${esc(b.id)}"><b>${esc(b.num)}</b>${pB(b.ps)}<span class="m">${b.ref?'<span class="badge b-bad">Réformé</span>':done(b.num)?'✔ inspecté':(b.vol?esc(b.vol)+' L':'')}</span>${b.prop && !/^club$/i.test(b.prop)?`<span class="m">${esc(b.prop)}</span>`:''}</button>`).join('');
+  $('#pgrid').innerHTML = l.map(b=>`<button type="button" class="tile ${pCls(b.ps)} ${done(b.num)?'done':''} ${b.ref?'ref':''}" data-id="${esc(b.id)}"><b>${esc(b.num)}</b>${pB(b.ps)}<span class="m">${b.ref?'<span class="badge b-bad">Réformé</span>':done(b.num)?'✔ inspecté':(b.vol?esc(b.vol)+' L':'')}</span>${b.prop && !/^club$/i.test(b.prop)?`<span class="m">${esc(b.prop)}</span>`:''}</button>`).join('');
   $('#pEmpty').hidden = PARC.length>0;
 }
 $('#pickBtn').onclick = () => { if(!PARC.length){ manual=true; numUI(); $('#num').focus(); return; } $('#pq').value=''; renderPick(); $('#pick').showModal(); };
@@ -732,7 +733,7 @@ function renderParc(){
   const q=$('#pSearch').value.trim().toLowerCase(), y=String(new Date().getFullYear());
   const l=PARC.filter(b=>!q || [b.num,b.serie].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.ref?1:0)-(b.ref?1:0) || numSort(a,b));
   const act=PARC.filter(b=>!b.ref);
-  $('#pCount').textContent = `${act.length} bloc(s) en service (${act.filter(b=>b.ps==='200').length} à 200 bar, ${act.filter(b=>b.ps==='230').length} à 230 bar)${PARC.length-act.length?`, ${PARC.length-act.length} réformé(s)`:''}.`;
+  $('#pCount').textContent = `${act.length} bloc(s) en service (${['176','200','230'].map(p=>[p,act.filter(b=>b.ps===p).length]).filter(x=>x[1]).map(([p,n])=>`${n} à ${p} bar`).join(', ')||'pression non renseignée'})${PARC.length-act.length?`, ${PARC.length-act.length} réformé(s)`:''}.`;
   $('#pList').innerHTML = l.map(b=>{ const st=reqState(b.req); const done=FICHES.some(f=>same(f.num,b.num)&&season(f)===y);
     return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b>${(()=>{ const lb=String(b.nomf||'').replace(/^\d+\s*/,'').trim().toUpperCase(); return lb && lb!=='JSAS' && lb!==String(b.prop||'').toUpperCase() ? ' <span style="font-size:13px">(nom FFESSM : '+esc(b.nomf)+')</span>' : ''; })()}<br>${b.fab?esc(b.fab)+' · ':''}${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}${b.iv?'<br>Dernière IV enregistrée : '+fmtD(b.iv):''}${ffUrl(b)?'<br><a href="'+ffUrl(b)+'" style="color:var(--blue2)">Voir la fiche FFESSM</a>':''}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
       <div style="display:grid;gap:6px"><button class="pbtn" data-pe="${esc(b.id)}">Modifier</button><button class="trash" data-pd="${esc(b.id)}">Supprimer</button></div></div>`; }).join('')
@@ -816,7 +817,7 @@ $('#pLab').onclick = () => {
     d.setFont('helvetica','normal'); d.setFontSize(5.8); d.setTextColor(90,90,90); d.text(fu ? 'QR officiel FFESSM (tiv.ffessm.fr)' : 'QR club JSAS - non FFESSM', qx+S/2, y+H-3.3, {align:'center', baseline:'middle'});
     let fs=34; d.setFont('helvetica','bold'); do{ d.setFontSize(fs); fs-=1; } while(d.getTextWidth(String(b.num))>tw && fs>10);
     d.setTextColor(11,69,168); d.text(String(b.num), mid, y+15, {align:'center', baseline:'middle'});
-    const col = b.ps==='230' ? [234,88,12] : b.ps==='200' ? [37,99,235] : [120,120,120];
+    const col = b.ps==='230' ? [234,88,12] : b.ps==='200' ? [37,99,235] : b.ps==='176' ? [22,163,74] : [120,120,120];
     if(b.ps){ d.setFillColor(...col); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5,'F'); d.setTextColor(255,255,255); d.setFontSize(11); d.text(b.ps+' bar', mid, y+25.85, {align:'center', baseline:'middle'}); }
     else { d.setDrawColor(120,120,120); d.setLineWidth(.3); d.roundedRect(tx+1,y+22.5,tw-2,6.5,1.5,1.5); d.setTextColor(90,90,90); d.setFontSize(10); d.text('bar', tx+tw-3, y+25.85, {align:'right', baseline:'middle'}); }
     d.setTextColor(40,40,40); d.setFont('helvetica','normal'); d.setFontSize(7.5);
