@@ -231,6 +231,7 @@ dialog.full{max-width:none;width:100vw;height:100dvh;max-height:none;margin:0;bo
     <button class="btn sec" id="pModel">Modèle CSV</button>
     <button class="btn sec" id="pFromF">Créer depuis les fiches</button>
     <button class="btn" id="pLab" style="flex-basis:100%">Étiquettes QR à imprimer (PDF)</button>
+    <button class="btn sec" id="pReset" style="flex-basis:100%;color:var(--bad);border-color:var(--bad)">Préparer une journée d’inspection (remise à zéro)</button>
     <div class="seg" id="qrType" style="flex-basis:100%"><button type="button" data-v="ffessm" aria-pressed="true">QR officiel FFESSM</button><button type="button" data-v="jsas">QR fiche club JSAS</button></div>
     <p style="flex-basis:100%;margin:0;font-size:14px;color:var(--mut)" id="qrNote"></p>
   </div>
@@ -718,7 +719,8 @@ function fromParc(b){ F.num=b.num; ['ps','vol','serie','prop','mat','req'].forEa
   F.res = b.res||''; F.dG=!!b.dG; F.dP=!!b.dP; F.dR=!!b.dR; setSeg('res', F.res);
   if(b.tivn) F.tiv=b.tivn; if(b.iv) F.date=b.iv; $('#tiv').value=F.tiv||''; $('#date').value=F.date||'';
   document.querySelectorAll('#dem button').forEach(x=>x.setAttribute('aria-pressed', String(!!F[x.dataset.d])));
-  const last = b.res ? `Dernière décision enregistrée : ${RES[b.res]}${b.iv?' (inspection du '+fmtD(b.iv)+(b.tivn?' par '+b.tivn:'')+')':''}${b.stf?' — FFESSM : '+b.stf:''}${demTxt(b)?' — demandes : '+demTxt(b):''}. ` : '';
+  const pv=b.prev; const before = !b.res && pv && pv.res ? `Inspection précédente : ${RES[pv.res]}${pv.iv?' le '+fmtD(pv.iv):''}${pv.tivn?' par '+pv.tivn:''}. ` : '';
+  const last = before + (b.res ? `Dernière décision enregistrée : ${RES[b.res]}${b.iv?' (inspection du '+fmtD(b.iv)+(b.tivn?' par '+b.tivn:'')+')':''}${b.stf?' — FFESSM : '+b.stf:''}${demTxt(b)?' — demandes : '+demTxt(b):''}. ` : '');
   $('#known').textContent = last + 'Données reprises de la liste du parc : vérifiez-les.'; autoR(); numUI(); update(); }
 let pf='';
 function renderPick(){
@@ -751,7 +753,7 @@ function renderParc(){
   const act=PARC.filter(b=>!b.ref);
   $('#pCount').textContent = `${act.length} bloc(s) en service (${['176','200','230'].map(p=>[p,act.filter(b=>b.ps===p).length]).filter(x=>x[1]).map(([p,n])=>`${n} à ${p} bar`).join(', ')||'pression non renseignée'})${PARC.length-act.length?`, ${PARC.length-act.length} réformé(s)`:''}.`;
   $('#pList').innerHTML = l.map(b=>{ const st=reqState(b.req); const done=FICHES.some(f=>same(f.num,b.num)&&season(f)===y);
-    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b>${(()=>{ const lb=String(b.nomf||'').replace(/^\d+\s*/,'').trim().toUpperCase(); return lb && lb!=='JSAS' && lb!==String(b.prop||'').toUpperCase() ? ' <span style="font-size:13px">(nom FFESSM : '+esc(b.nomf)+')</span>' : ''; })()}<br>${b.fab?esc(b.fab)+' · ':''}${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}${b.res||b.iv?'<br>Dernière décision : '+(resBadge(b.res)||'—')+(b.iv?' le '+fmtD(b.iv):'')+(b.tivn?' par '+esc(b.tivn):'')+(b.stf?' (FFESSM : '+esc(b.stf)+')':'')+(demTxt(b)?' — '+demTxt(b):''):''}${ffUrl(b)?'<br><a href="'+ffUrl(b)+'" style="color:var(--blue2)">Voir la fiche FFESSM</a>':''}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
+    return `<div class="pcard ${b.ref?'ref':''}"><div class="n">${esc(b.num)}</div><div class="d">${pB(b.ps)} ${b.vol?'<b>'+esc(b.vol)+' L</b>':''} ${esc(b.mat||'')}<br><b>${esc(b.prop||'Club')}</b>${(()=>{ const lb=String(b.nomf||'').replace(/^\d+\s*/,'').trim().toUpperCase(); return lb && lb!=='JSAS' && lb!==String(b.prop||'').toUpperCase() ? ' <span style="font-size:13px">(nom FFESSM : '+esc(b.nomf)+')</span>' : ''; })()}<br>${b.fab?esc(b.fab)+' · ':''}${b.serie?'Série '+esc(b.serie)+' · ':''}${b.req?'Requalif. '+fmtM(b.req)+' → '+fmtM(echeance(b.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':'Requalif. non renseignée'}${!b.res && b.prev?.res?'<br><span style="font-size:13px">Inspection précédente : '+RES[b.prev.res]+(b.prev.iv?' le '+fmtD(b.prev.iv):'')+(b.prev.tivn?' par '+esc(b.prev.tivn):'')+'</span>':''}${b.res||b.iv?'<br>Dernière décision : '+(resBadge(b.res)||'—')+(b.iv?' le '+fmtD(b.iv):'')+(b.tivn?' par '+esc(b.tivn):'')+(b.stf?' (FFESSM : '+esc(b.stf)+')':'')+(demTxt(b)?' — '+demTxt(b):''):''}${ffUrl(b)?'<br><a href="'+ffUrl(b)+'" style="color:var(--blue2)">Voir la fiche FFESSM</a>':''}<br>${b.ref?'Réformé':done?'<span style="color:var(--ok);font-weight:bold">✔ inspecté en '+y+'</span>':'À inspecter en '+y}</div>
       <div style="display:grid;gap:6px"><button class="pbtn" data-pe="${esc(b.id)}">Modifier</button><button class="trash" data-pd="${esc(b.id)}">Supprimer</button></div></div>`; }).join('')
     || '<div class="empty">Liste du parc vide. Ajoutez les blocs un par un, importez un fichier CSV (Excel), ou créez la liste à partir des fiches déjà enregistrées.</div>';
 }
@@ -798,6 +800,21 @@ $('#pFromF').onclick = async () => { let add=0;
   for(const f of [...FICHES].sort((a,b)=>(a.date||'').localeCompare(b.date||''))){ if(!f.num) continue; const b=parcByNum(f.num);
     if(!b){ await persistParc({id:uid(), num:f.num, ps:f.ps||'', vol:f.vol||'', serie:f.serie||'', prop:f.prop||'Club', mat:f.mat||'', req:f.req||'', ref:f.res==='RF'}); add++; } }
   toast(add ? `${add} bloc(s) ajouté(s) au parc` : 'Tous les blocs des fiches sont déjà dans le parc'); };
+
+/* ── journée d'inspection : remise à zéro des décisions, demandes, TIV et date dans le parc ── */
+$('#pReset').onclick = async () => {
+  if(!PARC.length){ toast('Liste du parc vide'); return; }
+  if(!await ask('Préparer une nouvelle journée d’inspection ? Pour tous les blocs du parc, la dernière décision (apte, non apte, réformé), les demandes, le nom du TIV et la date d’inspection seront effacés : chaque bloc repartira d’une fiche vierge. Ces informations restent visibles comme « inspection précédente ». Les fiches déjà enregistrées (avec leurs signatures) ne sont pas supprimées.', 'Remettre à zéro', true)) return;
+  let n=0;
+  for(const b of [...PARC]){
+    if(!(b.res||b.iv||b.tivn||b.dG||b.dP||b.dR||b.stf)) continue;
+    const c={...b, prev:{res:b.res||'', iv:b.iv||'', tivn:b.tivn||'', dG:!!b.dG, dP:!!b.dP, dR:!!b.dR, stf:b.stf||''}};
+    ['res','iv','tivn','stf'].forEach(k=>c[k]=''); c.dG=c.dP=c.dR=false;
+    await persistParc(c); n++;
+  }
+  L.tiv=''; local.set(L); load({...blank(), tiv:''}); sigClear();
+  toast(`${n} bloc(s) remis à zéro : prêt pour la journée d’inspection`);
+};
 
 /* ── étiquettes QR : planche A4 de 21 étiquettes 63,5 × 38,1 mm (3 × 7) ── */
 const TIV_URL = 'https://jsasub.github.io/TIV/';
