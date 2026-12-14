@@ -703,7 +703,9 @@ function numUI(){
   $('#num').hidden = !showInput; $('#manualBtn').hidden = showInput;
 }
 function refreshParcViews(){ $('#props').innerHTML=[...new Set(['Club',...PARC.map(b=>b.prop).filter(Boolean)])].map(x=>`<option value="${esc(x)}">`).join(''); numUI(); if(!$('#vParc').hidden) renderParc(); if(!$('#vBil').hidden) renderBilan(); if($('#pick').open) renderPick(); }
-function fromParc(b){ F.num=b.num; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ if(b[k]) F[k]=b[k]; }); $('#prop').value=F.prop||'';
+/* nouvelle fiche pour ce bloc : rien n'est repris de la fiche précédente, sauf le nom du TIV et la date de la visite */
+function useBloc(b){ const keep={tiv:F.tiv, date:F.date||today()}; load({...blank(), ...keep}); fromParc(b); }
+function fromParc(b){ F.num=b.num; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ F[k]=b[k]||''; }); if(!F.prop) F.prop='Club'; $('#prop').value=F.prop||'';
   $('#num').value=F.num; $('#serie').value=F.serie||''; $('#req').value=dateVal(F.req); ['ps','vol','mat'].forEach(k=>setSeg(k,F[k]));
   $('#known').textContent = 'Caractéristiques reprises de la liste du parc : vérifiez-les.'; autoR(); numUI(); update(); }
 let pf='';
@@ -719,9 +721,9 @@ $('#pickClose').onclick = () => $('#pick').close();
 $('#pq').oninput = renderPick;
 $('#pf').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; pf=b.dataset.v; $('#pf').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); renderPick(); });
 $('#pgrid').addEventListener('click', async e => { const t=e.target.closest('.tile'); if(!t) return; const b=PARC.find(x=>x.id===t.dataset.id); if(!b) return;
-  $('#pick').close(); const prev=F.num; F.num=b.num; if(await dupCheck()) return; F.num=prev; fromParc(b); window.scrollTo(0,0); });
+  $('#pick').close(); const prev=F.num; F.num=b.num; if(await dupCheck()) return; F.num=prev; useBloc(b); window.scrollTo(0,0); });
 $('#manualBtn').onclick = () => { manual=true; numUI(); $('#num').focus(); };
-$('#num').addEventListener('change', () => { const b=parcByNum(F.num); if(b) fromParc(b); numUI(); });
+$('#num').addEventListener('change', () => { const b=parcByNum(F.num); if(b && !FICHES.some(f=>f.id===F.id)) useBloc(b); numUI(); });
 function parcFromFiche(f){ if(!f.num) return; const b=parcByNum(f.num);
   const n = b ? {...b} : {id:uid(), num:f.num, ref:false};
   let ch = !b; ['ps','vol','serie','prop','mat','req'].forEach(k=>{ if(f[k] && n[k]!==f[k]){ n[k]=f[k]; ch=true; } });
@@ -839,7 +841,7 @@ async function onScan(txt){
   stopScan(); $('#scan').close();
   const {b, num, label} = blocFromQR(txt);
   if(!b){ toast(num ? `Bloc n° ${num} absent de la liste du parc` : `QR code lu (${label}) mais aucun bloc correspondant dans le parc`); if(num){ load(blank()); F.num=num; $('#num').value=num; manual=true; numUI(); } return; }
-  showTab('f'); const prev=F.num; F.num=b.num; if(await dupCheck()) return; F.num=prev; if(F.num && !same(F.num,b.num)) load(blank()); fromParc(b); window.scrollTo(0,0); toast(`Bloc n° ${b.num} reconnu`);
+  showTab('f'); const prev=F.num; F.num=b.num; if(await dupCheck()) return; F.num=prev; useBloc(b); window.scrollTo(0,0); toast(`Bloc n° ${b.num} reconnu`);
 }
 function stopScan(){ scanRun=false; if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; } $('#scanVid').hidden=true; }
 async function startScan(){
@@ -871,7 +873,7 @@ const wanted = (new URLSearchParams(location.search).get('bloc') || (location.ha
 let wantedDone = !wanted;
 function openWanted(){ if(wantedDone) return; const b=parcByNum(decodeURIComponent(wanted)); if(!b && !PARC.length) return; wantedDone=true;
   const d=FICHES.find(f=>same(f.num,decodeURIComponent(wanted)) && season(f)===String(new Date().getFullYear()));
-  if(d){ load(d); toast(`Fiche ${season(d)} du bloc n° ${d.num}`); } else if(b){ load(blank()); fromParc(b); } else { load(blank()); F.num=decodeURIComponent(wanted); $('#num').value=F.num; manual=true; numUI(); } }
+  if(d){ load(d); toast(`Fiche ${season(d)} du bloc n° ${d.num}`); } else if(b){ useBloc(b); } else { load(blank()); F.num=decodeURIComponent(wanted); $('#num').value=F.num; manual=true; numUI(); } }
 const _rpv = refreshParcViews; refreshParcViews = () => { _rpv(); openWanted(); };
 setTimeout(() => { if(!wantedDone && wanted){ openWanted(); if(!wantedDone){ wantedDone=true; load(blank()); F.num=decodeURIComponent(wanted); $('#num').value=F.num; manual=true; numUI(); } } }, 6000);
 
