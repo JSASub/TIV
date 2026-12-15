@@ -188,6 +188,8 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
 table.bt{width:100%;border-collapse:collapse;background:var(--card);font-size:15px}
 table.bt th{background:var(--blue);color:#fff;padding:6px 4px;font-size:13px}
 table.bt td{border-top:1px solid var(--line);padding:6px 4px;text-align:center}
+table.bt tr.rf td{background:#fdba74;color:#431407;font-weight:bold}
+table.bt tr.rf{background:#fdba74;border-left:6px solid #c2410c}
 @media(max-width:600px){table.bt.stack thead{display:none}table.bt.stack tr{display:grid;padding-block:8px;border-top:2px solid var(--line)}table.bt.stack td{display:flow-root;border:0;padding:3px 8px 3px 7.5em;text-align:start}table.bt.stack td::before{content:attr(data-l);float:left;width:7em;margin-left:-7em;color:var(--mut);font-size:13px;line-height:2}table.bt.stack td:empty{display:none}}
 </style>
 <div id="vBil" hidden>
@@ -599,8 +601,9 @@ function renderBilan(){
   const actifs = PARC.filter(b=>!b.ref), restants = actifs.filter(b=>!l.some(f=>same(f.num,b.num))).sort(numSort);
   if(actifs.length) $('#bStats').innerHTML = `<div class="st"><b>${actifs.length}</b><span>Blocs du parc</span></div><div class="st ${restants.length?'warn':'ok'}"><b>${restants.length}</b><span>Restant à inspecter</span></div>` + $('#bStats').innerHTML;
   $('#bTrav').innerHTML = (actifs.length ? lst('Non inspectés', restants) : '') + lst('Requalification', l.filter(f=>f.dR)) + lst('Grenaillage', l.filter(f=>f.dG)) + lst('Peinture', l.filter(f=>f.dP)) + lst('Non aptes / réformés', l.filter(f=>f.res==='NA'||f.res==='RF'));
+  const isRF = f => f.res==='RF' || !!parcByNum(f.num)?.ref;
   $('#bTab tbody').innerHTML = l.map(f=>{ const st=reqState(f.req,f.date);
-    return `<tr><td><b style="font-size:18px">${esc(f.num)}</b></td><td>${pB(f.ps)}</td><td>${f.vol?esc(f.vol)+' L':''}</td><td>${f.req?fmtM(echeance(f.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':''}</td><td>${fmtD(f.date)}</td>
+    return `<tr class="${isRF(f)?'rf':''}"><td><b style="font-size:18px">${esc(f.num)}</b></td><td>${pB(f.ps)}</td><td>${f.vol?esc(f.vol)+' L':''}</td><td>${f.req?fmtM(echeance(f.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':''}</td><td>${fmtD(f.date)}</td>
       <td><span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span></td><td>${[f.dG&&'Grenaillage',f.dP&&'Peinture',f.dR&&'Requalif.'].filter(Boolean).join(', ')}</td></tr>`; }).join('')
     || '<tr><td colspan="7" style="padding:20px;color:var(--mut)">Aucune fiche pour cette saison.</td></tr>';
   const hs=[...document.querySelectorAll('#bTab th')].map(h=>h.textContent); document.querySelectorAll('#bTab tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{ if(tr.cells.length>1) c.dataset.l=hs[i]; }));
@@ -624,7 +627,9 @@ $('#bPdf').onclick = () => {
   l.forEach((f,i)=>{
     if(yy>186){ d.addPage(); head(); yy=hrow(26); }
     const st=reqState(f.req,f.date); const h=6.2; let x=10;
-    if(i%2){ d.setFillColor(245,248,253); d.rect(10,yy,277,h,'F'); }
+    const rf = f.res==='RF' || !!parcByNum(f.num)?.ref;
+    if(rf){ d.setFillColor(253,186,116); d.rect(10,yy,277,h,'F'); d.setFillColor(194,65,12); d.rect(10,yy,1.6,h,'F'); }
+    else if(i%2){ d.setFillColor(245,248,253); d.rect(10,yy,277,h,'F'); }
     const obs=[f.obs,...CTL.filter(c=>f.checks?.[c.k]?.o).map(c=>c.t.split('. ')[1]+' : '+f.checks[c.k].o)].filter(Boolean).join(' — ');
     const vals=[[f.num,{b:1,s:10}],[f.ps?f.ps+' bar':'',{b:1,c:f.ps==='230'?[194,65,12]:f.ps==='176'?[22,101,52]:[30,64,175]}],[f.vol],[f.mat==='Aluminium'?'Alu':f.mat?'Acier':''],[f.serie],[f.prop||''],[fmtM(f.req)],
       [fmtM(echeance(f.req)),{b:st&&st.code!=='ok',c:st?.code==='bad'?[198,40,40]:st?.code==='warn'?[180,83,9]:[0,0,0]}],[fmtD(f.date)],
