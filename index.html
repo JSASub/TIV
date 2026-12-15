@@ -167,6 +167,7 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
 </style>
 <div id="vList" hidden>
   <div class="tools"><input type="text" id="q" placeholder="Rechercher un n° de bloc, un TIV…"></div>
+  <p id="lsum" style="margin:4px 2px 8px;font-size:15px"></p>
   <div class="tools">
     <button class="btn sec" id="selAll">Tout cocher</button>
     <button class="btn" id="pdfSel">PDF des fiches cochées</button>
@@ -195,6 +196,7 @@ table.bt tr.rf{background:#fdba74;border-left:6px solid #c2410c}
 <div id="vBil" hidden>
   <div class="tools"><label style="font-weight:bold;align-self:center">Saison</label><select id="bSeason" style="flex:1;min-height:46px;border-radius:10px;border:1px solid var(--line);padding:0 10px;background:var(--card)"></select></div>
   <div class="stats" id="bStats"></div>
+  <div id="bChk" hidden style="background:#fff7ed;border:2px solid #f97316;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:15px;line-height:1.5;color:#431407"></div>
   <div class="trav" id="bTrav"></div>
   <div class="tools">
     <button class="btn" id="bPdf">PDF du bilan</button>
@@ -368,17 +370,18 @@ function storeInfo(){
   $('#store').textContent = BE ? (FB && fbState==='offline' ? 'Pas de réseau : les fiches seront envoyées à la base JSAS dès le retour du réseau.' : 'Fiches enregistrées en ligne : visibles depuis le téléphone et l’ordinateur.')
     : FB ? 'Connectez-vous pour enregistrer les fiches dans la base JSAS. En attendant, elles restent sur cet appareil.' : 'Fiches enregistrées sur cet appareil uniquement.';
 }
+const wire = f => { const c=clean(f); delete c._pend; return c; };
 async function persist(f){
-  f.saved = new Date().toISOString();
+  f.saved = new Date().toISOString(); f._pend = true;
   const i = FICHES.findIndex(x=>x.id===f.id); if(i>=0) FICHES[i]=f; else FICHES.push(f);
   L.fiches = FICHES; local.set(L);
-  if(BE){ try{ await BE.save(clean(f)); }catch(e){ toast('Enregistré sur le téléphone (base en ligne : échec)'); } }
+  if(BE){ try{ await BE.save(wire(f)); delete f._pend; local.set(L); }catch(e){ toast('Enregistré sur le téléphone (base en ligne : échec)'); } }
   renderList();
 }
 async function remove(id){
-  FICHES = FICHES.filter(x=>x.id!==id); L.fiches=FICHES; local.set(L);
-  if(BE){ try{ await BE.del(id); }catch(e){} }
-  renderList();
+  FICHES = FICHES.filter(x=>x.id!==id); L.fiches=FICHES; L.del=[...new Set([...(L.del||[]), id])]; local.set(L);
+  if(BE){ try{ await BE.del(id); L.del=L.del.filter(x=>x!==id); local.set(L); }catch(e){} }
+  renderList(); if(!$('#vBil').hidden) renderBilan();
 }
 let firstRemote = true;
 function onParc(remote){
@@ -397,10 +400,14 @@ async function removeParc(id){
 }
 function onRemote(remote){
   if(firstRemote){ firstRemote=false; // envoie les fiches faites hors connexion
+    const gone = new Set(L.del||[]);   // suppressions faites hors connexion
+    gone.forEach(id => Promise.resolve(BE.del(id)).then(()=>{ L.del=(L.del||[]).filter(x=>x!==id); local.set(L); }).catch(()=>{}));
+    remote = remote.filter(r=>!gone.has(r.id));
     const ids = new Set(remote.map(r=>r.id));
-    const mine = L.fiches.filter(f=>!ids.has(f.id));
-    mine.forEach(f => Promise.resolve(BE.save(clean(f))).catch(()=>{}));
-    FICHES = [...remote, ...mine];
+    // seules les fiches jamais envoyées sont renvoyées ; une fiche supprimée depuis un autre appareil ne revient pas
+    const mine = L.fiches.filter(f=>!ids.has(f.id) && f._pend);
+    mine.forEach(f => Promise.resolve(BE.save(wire(f))).then(()=>{ delete f._pend; local.set(L); }).catch(()=>{}));
+    FICHES = [...remote.map(norm), ...mine];
   } else FICHES = remote;
   L.fiches = FICHES; local.set(L); renderList(); fillKnown(); if(!$('#vBil').hidden) renderBilan();
 }
@@ -496,7 +503,8 @@ $('#req').addEventListener('change', e => { F.req=toYM(e.target.value); if(e.tar
 $('#date').addEventListener('change', e => { F.date=e.target.value; autoR(); update(); });
 $('#num').addEventListener('input', e => { F.num=e.target.value.trim(); });
 const season = f => (f.date||'').slice(0,4);
-const same = (a,b) => String(a||'').trim().toLowerCase() === String(b||'').trim().toLowerCase();
+const nkey = v => String(v||'').trim().toLowerCase().replace(/^0+(?=\d)/,'');
+const same = (a,b) => nkey(a) === nkey(b);
 const dupOf = f => FICHES.find(x => x.id!==f.id && same(x.num,f.num) && season(x)===season(f));
 async function dupCheck(){
   const d = dupOf(F); if(!d) return false;
@@ -550,6 +558,9 @@ const pCls = ps => ps==='230'?'p230':ps==='200'?'p200':ps==='176'?'p176':'';
 function pB(ps){ return ps ? `<span class="pb ${pCls(ps)||'p200'}">${esc(ps)} bar</span>` : ''; }
 function renderList(){
   $('#nb').textContent = FICHES.length ? `(${FICHES.length})` : '';
+  const cnt = {}; FICHES.forEach(f=>{ const y=season(f)||'sans date'; cnt[y]=(cnt[y]||0)+1; });
+  const ys = Object.keys(cnt).sort((a,b)=>a==='sans date'?1:b==='sans date'?-1:b.localeCompare(a));
+  $('#lsum').innerHTML = FICHES.length ? `<b>${FICHES.length} fiche${FICHES.length>1?'s':''} au total</b>` + (ys.length>1 || ys[0]==='sans date' ? ' : ' + ys.map(y=>`${y==='sans date'?'<span style="color:var(--bad)">sans date</span>':'saison '+y} : ${cnt[y]}`).join(' · ') : ` (saison ${ys[0]})`) : '';
   const q = $('#q').value.trim().toLowerCase();
   const l = FICHES.filter(f=>!q || [f.num,f.tiv,f.serie].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.date||'').localeCompare(a.date||'') || String(a.num).localeCompare(String(b.num),'fr',{numeric:true}));
   $('#items').innerHTML = l.map(f=>`<div class="it"><input type="checkbox" data-sel="${esc(f.id)}" aria-label="Sélectionner"><div class="bd" data-open="${esc(f.id)}"><b>Bloc n° ${esc(f.num)}</b> ${pB(f.ps)} <span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span>${dupOf(f)?' <span class="badge b-bad">En double</span>':''}
@@ -602,6 +613,14 @@ function renderBilan(){
   if(actifs.length) $('#bStats').innerHTML = `<div class="st"><b>${actifs.length}</b><span>Blocs du parc</span></div><div class="st ${restants.length?'warn':'ok'}"><b>${restants.length}</b><span>Restant à inspecter</span></div>` + $('#bStats').innerHTML;
   $('#bTrav').innerHTML = (actifs.length ? lst('Non inspectés', restants) : '') + lst('Requalification', l.filter(f=>f.dR)) + lst('Grenaillage', l.filter(f=>f.dG)) + lst('Peinture', l.filter(f=>f.dP)) + lst('Non aptes / réformés', l.filter(f=>f.res==='NA'||f.res==='RF'));
   const isRF = f => f.res==='RF' || !!parcByNum(f.num)?.ref;
+  const y=$('#bSeason').value, autres=FICHES.filter(f=>season(f)!==y), sansD=autres.filter(f=>!season(f));
+  const dbl=[...new Set(l.map(f=>nkey(f.num)))].filter(k=>l.filter(f=>nkey(f.num)===k).length>1);
+  const hors = PARC.length ? l.filter(f=>!parcByNum(f.num)) : [];
+  const warn=[];
+  if(autres.length) warn.push(`${autres.length} autre${autres.length>1?'s':''} fiche${autres.length>1?'s':''} hors saison ${y} (onglet Fiches : ${FICHES.length} au total)` + (sansD.length?` dont <b>${sansD.length} sans date d’inspection</b> : bloc${sansD.length>1?'s':''} ${sansD.map(f=>'n° '+esc(f.num||'?')).join(', ')}`:''));
+  if(dbl.length) warn.push(`<b>Doublon${dbl.length>1?'s':''}</b> dans la saison : ${dbl.map(k=>'bloc n° '+esc(l.find(f=>nkey(f.num)===k).num)).join(', ')}`);
+  if(hors.length) warn.push(`Fiche${hors.length>1?'s':''} d’un bloc absent du parc : ${hors.map(f=>'n° '+esc(f.num||'?')).join(', ')}`);
+  $('#bChk').innerHTML = warn.map(w=>`<div>⚠ ${w}</div>`).join(''); $('#bChk').hidden = !warn.length;
   $('#bTab tbody').innerHTML = l.map(f=>{ const st=reqState(f.req,f.date);
     return `<tr class="${isRF(f)?'rf':''}"><td><b style="font-size:18px">${esc(f.num)}</b></td><td>${pB(f.ps)}</td><td>${f.vol?esc(f.vol)+' L':''}</td><td>${f.req?fmtM(echeance(f.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':''}</td><td>${fmtD(f.date)}</td>
       <td><span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span></td><td>${[f.dG&&'Grenaillage',f.dP&&'Peinture',f.dR&&'Requalif.'].filter(Boolean).join(', ')}</td></tr>`; }).join('')
