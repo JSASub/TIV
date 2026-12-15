@@ -562,7 +562,7 @@ function renderList(){
   const ys = Object.keys(cnt).sort((a,b)=>a==='sans date'?1:b==='sans date'?-1:b.localeCompare(a));
   $('#lsum').innerHTML = FICHES.length ? `<b>${FICHES.length} fiche${FICHES.length>1?'s':''} au total</b>` + (ys.length>1 || ys[0]==='sans date' ? ' : ' + ys.map(y=>`${y==='sans date'?'<span style="color:var(--bad)">sans date</span>':'saison '+y} : ${cnt[y]}`).join(' · ') : ` (saison ${ys[0]})`) : '';
   const q = $('#q').value.trim().toLowerCase();
-  const l = FICHES.filter(f=>!q || [f.num,f.tiv,f.serie].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.date||'').localeCompare(a.date||'') || String(a.num).localeCompare(String(b.num),'fr',{numeric:true}));
+  const l = FICHES.filter(f=>!q || [f.num,f.tiv,f.serie].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(a.num).localeCompare(String(b.num),'fr',{numeric:true}) || (b.date||'').localeCompare(a.date||''));
   $('#items').innerHTML = l.map(f=>`<div class="it"><input type="checkbox" data-sel="${esc(f.id)}" aria-label="Sélectionner"><div class="bd" data-open="${esc(f.id)}"><b>Bloc n° ${esc(f.num)}</b> ${pB(f.ps)} <span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span>${dupOf(f)?' <span class="badge b-bad">En double</span>':''}
     <div class="m">${[fmtD(f.date), f.vol&&esc(f.vol)+' L', esc(f.tiv), f.dG&&'Grenaillage', f.dP&&'Peinture', f.dR&&'Requalif.'].filter(Boolean).join(' · ')}</div></div>
     <button class="trash" data-del="${esc(f.id)}" aria-label="Supprimer la fiche du bloc ${esc(f.num)}">Supprimer</button></div>`).join('') || '<div class="empty">Aucune fiche enregistrée pour l’instant.</div>';
