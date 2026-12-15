@@ -58,6 +58,8 @@ input:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px soli
 .press .seg button{font-size:22px;min-height:58px}
 .press .seg button[aria-pressed=true]{background:#e8850c;border-color:#e8850c}
 .badge{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:bold;font-size:14px}
+.rfnum{background:#dc2626;color:#fff!important;border-radius:6px;padding:1px 8px;font-weight:bold}
+.it.rfit{border-left:6px solid #dc2626;background:#fef2f2}
 .b-ok{background:#dcfce7;color:#15803d}.b-warn{background:#fef3c7;color:#b45309}.b-bad{background:#fee2e2;color:#b91c1c}
 .ech{margin-top:8px;font-size:16px}
 #num{font-size:40px;font-weight:bold;text-align:center;min-height:72px;color:var(--blue2);border:3px solid var(--blue2);letter-spacing:2px}
@@ -556,6 +558,8 @@ new ResizeObserver(sigSize).observe(cv);
 /* ── liste ── */
 const pCls = ps => ps==='230'?'p230':ps==='200'?'p200':ps==='176'?'p176':'';
 function pB(ps){ return ps ? `<span class="pb ${pCls(ps)||'p200'}">${esc(ps)} bar</span>` : ''; }
+function isRef(f){ try{ return f.res==='RF' || !!parcByNum(f.num)?.ref; }catch(e){ return f.res==='RF'; } }
+const numH = f => isRef(f) ? `<span class="rfnum" title="Bloc réformé">${esc(f.num)}</span>` : esc(f.num);
 function renderList(){
   $('#nb').textContent = FICHES.length ? `(${FICHES.length})` : '';
   const cnt = {}; FICHES.forEach(f=>{ const y=season(f)||'sans date'; cnt[y]=(cnt[y]||0)+1; });
@@ -563,7 +567,7 @@ function renderList(){
   $('#lsum').innerHTML = FICHES.length ? `<b>${FICHES.length} fiche${FICHES.length>1?'s':''} au total</b>` + (ys.length>1 || ys[0]==='sans date' ? ' : ' + ys.map(y=>`${y==='sans date'?'<span style="color:var(--bad)">sans date</span>':'saison '+y} : ${cnt[y]}`).join(' · ') : ` (saison ${ys[0]})`) : '';
   const q = $('#q').value.trim().toLowerCase();
   const l = FICHES.filter(f=>!q || [f.num,f.tiv,f.serie].join(' ').toLowerCase().includes(q)).sort((a,b)=>String(a.num).localeCompare(String(b.num),'fr',{numeric:true}) || (b.date||'').localeCompare(a.date||''));
-  $('#items').innerHTML = l.map(f=>`<div class="it"><input type="checkbox" data-sel="${esc(f.id)}" aria-label="Sélectionner"><div class="bd" data-open="${esc(f.id)}"><b>Bloc n° ${esc(f.num)}</b> ${pB(f.ps)} <span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span>${dupOf(f)?' <span class="badge b-bad">En double</span>':''}
+  $('#items').innerHTML = l.map(f=>`<div class="it ${isRef(f)?'rfit':''}"><input type="checkbox" data-sel="${esc(f.id)}" aria-label="Sélectionner"><div class="bd" data-open="${esc(f.id)}"><b>Bloc n° ${numH(f)}</b> ${pB(f.ps)} <span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span>${dupOf(f)?' <span class="badge b-bad">En double</span>':''}
     <div class="m">${[fmtD(f.date), f.vol&&esc(f.vol)+' L', esc(f.tiv), f.dG&&'Grenaillage', f.dP&&'Peinture', f.dR&&'Requalif.'].filter(Boolean).join(' · ')}</div></div>
     <button class="trash" data-del="${esc(f.id)}" aria-label="Supprimer la fiche du bloc ${esc(f.num)}">Supprimer</button></div>`).join('') || '<div class="empty">Aucune fiche enregistrée pour l’instant.</div>';
   storeInfo();
@@ -608,10 +612,10 @@ function renderBilan(){
   const cur=$('#bSeason').value; $('#bSeason').innerHTML = seasonList().map(y=>`<option ${y===cur?'selected':''}>${y}</option>`).join('');
   const l=bilanData();
   $('#bStats').innerHTML = bilanStats(l).map(([t,n,c])=>`<div class="st ${n?c:''}"><b>${n}</b><span>${t}</span></div>`).join('');
-  const lst=(t,a)=>`<div><b>${t} (${a.length})</b>${a.length?a.map(f=>`N° ${esc(f.num)} ${pB(f.ps)}`).join('<br>'):'<span style="color:var(--mut)">—</span>'}</div>`;
-  const actifs = PARC.filter(b=>!b.ref), restants = actifs.filter(b=>!l.some(f=>same(f.num,b.num))).sort(numSort);
-  if(actifs.length) $('#bStats').innerHTML = `<div class="st"><b>${actifs.length}</b><span>Blocs du parc</span></div><div class="st ${restants.length?'warn':'ok'}"><b>${restants.length}</b><span>Restant à inspecter</span></div>` + $('#bStats').innerHTML;
-  $('#bTrav').innerHTML = (actifs.length ? lst('Non inspectés', restants) : '') + lst('Requalification', l.filter(f=>f.dR)) + lst('Grenaillage', l.filter(f=>f.dG)) + lst('Peinture', l.filter(f=>f.dP)) + lst('Non aptes / réformés', l.filter(f=>f.res==='NA'||f.res==='RF'));
+  const lst=(t,a)=>`<div><b>${t} (${a.length})</b>${a.length?a.map(f=>`N° ${numH(f)} ${pB(f.ps)}`).join('<br>'):'<span style="color:var(--mut)">—</span>'}</div>`;
+  const reforms = PARC.filter(b=>b.ref).sort(numSort), actifs = PARC.filter(b=>!b.ref), restants = actifs.filter(b=>!l.some(f=>same(f.num,b.num))).sort(numSort);
+  if(actifs.length) $('#bStats').innerHTML = `<div class="st"><b>${actifs.length}</b><span>Blocs du parc</span></div><div class="st ${restants.length?'warn':'ok'}"><b>${restants.length}</b><span>Restant à inspecter</span></div>` + (reforms.length?`<div class="st bad"><b>${reforms.length}</b><span>Réformé${reforms.length>1?'s':''} (parc)</span></div>`:'') + $('#bStats').innerHTML;
+  $('#bTrav').innerHTML = (reforms.length ? lst('Blocs réformés (écartés du parc)', reforms.map(b=>({...b, res:'RF'}))) : '') + (actifs.length ? lst('Non inspectés', restants) : '') + lst('Requalification', l.filter(f=>f.dR)) + lst('Grenaillage', l.filter(f=>f.dG)) + lst('Peinture', l.filter(f=>f.dP)) + lst('Non aptes / réformés', l.filter(f=>f.res==='NA'||f.res==='RF'));
   const isRF = f => f.res==='RF' || !!parcByNum(f.num)?.ref;
   const y=$('#bSeason').value, autres=FICHES.filter(f=>season(f)!==y), sansD=autres.filter(f=>!season(f));
   const dbl=[...new Set(l.map(f=>nkey(f.num)))].filter(k=>l.filter(f=>nkey(f.num)===k).length>1);
@@ -622,7 +626,7 @@ function renderBilan(){
   if(hors.length) warn.push(`Fiche${hors.length>1?'s':''} d’un bloc absent du parc : ${hors.map(f=>'n° '+esc(f.num||'?')).join(', ')}`);
   $('#bChk').innerHTML = warn.map(w=>`<div>⚠ ${w}</div>`).join(''); $('#bChk').hidden = !warn.length;
   $('#bTab tbody').innerHTML = l.map(f=>{ const st=reqState(f.req,f.date);
-    return `<tr class="${isRF(f)?'rf':''}"><td><b style="font-size:18px">${esc(f.num)}</b></td><td>${pB(f.ps)}</td><td>${f.vol?esc(f.vol)+' L':''}</td><td>${f.req?fmtM(echeance(f.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':''}</td><td>${fmtD(f.date)}</td>
+    return `<tr class="${isRF(f)?'rf':''}"><td><b style="font-size:18px">${numH(f)}</b></td><td>${pB(f.ps)}</td><td>${f.vol?esc(f.vol)+' L':''}</td><td>${f.req?fmtM(echeance(f.req))+' <span class="badge '+st.c+'">'+st.t+'</span>':''}</td><td>${fmtD(f.date)}</td>
       <td><span class="badge ${f.res==='A'?'b-ok':f.res==='NA'?'b-warn':'b-bad'}">${RES[f.res]||'?'}</span></td><td>${[f.dG&&'Grenaillage',f.dP&&'Peinture',f.dR&&'Requalif.'].filter(Boolean).join(', ')}</td></tr>`; }).join('')
     || '<tr><td colspan="7" style="padding:20px;color:var(--mut)">Aucune fiche pour cette saison.</td></tr>';
   const hs=[...document.querySelectorAll('#bTab th')].map(h=>h.textContent); document.querySelectorAll('#bTab tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{ if(tr.cells.length>1) c.dataset.l=hs[i]; }));
@@ -656,8 +660,13 @@ $('#bPdf').onclick = () => {
       [RES[f.res]||'',{b:1,c:f.res==='A'?[21,128,61]:f.res==='NA'?[180,83,9]:[198,40,40]}],[[f.dG&&'G',f.dP&&'P',f.dR&&'R'].filter(Boolean).join(' · ')],[f.tiv],[obs]];
     vals.forEach((v,j)=>{ const w=cols[j][1]; let t=v[0]??''; let o=Array.isArray(v[1])?{c:v[1],b:1}:(v[1]||{});
       d.setFont('helvetica',o.b?'bold':'normal'); d.setFontSize(o.s||8); if(t && d.getTextWidth(String(t))>w-2){ t=d.splitTextToSize(String(t),w-2)[0]+'…'; }
+      if(j===0 && rf){ d.setFillColor(220,38,38); d.roundedRect(x+1.5,yy+0.8,w-3,h-1.6,1,1,'F'); o={...o,c:[255,255,255]}; }
       T(t, j===4||j===5||j>=15 ? x+1 : x+w/2, yy+h/2, {...o, a:j===4||j===5||j>=15?'left':'center'}); x+=w; });
     d.setDrawColor(...BD); d.setLineWidth(.15); d.line(10,yy+h,287,yy+h); yy+=h; });
+  const refP = PARC.filter(b=>b.ref).sort(numSort);
+  if(refP.length){ yy+=5; T('Blocs réformés (écartés du parc) :',10,yy,{b:1,s:9,c:[198,40,40]}); let xx=10+d.getTextWidth('Blocs réformés (écartés du parc) :')+3;
+    refP.forEach(b=>{ d.setFont('helvetica','bold'); d.setFontSize(9); const w=d.getTextWidth(String(b.num))+5; if(xx+w>287){ xx=10; yy+=6; }
+      d.setFillColor(220,38,38); d.roundedRect(xx,yy-2.6,w,5.2,1,1,'F'); T(b.num,xx+w/2,yy,{b:1,s:9,c:[255,255,255],a:'center'}); xx+=w+2; }); yy+=2; }
   if(yy>160){ d.addPage(); head(); yy=26; }
   yy+=5; T('Synthèse de la saison',10,yy,{b:1,s:10,c:BL}); yy+=3;
   const S=bilanStats(l), sw=277/S.length;
